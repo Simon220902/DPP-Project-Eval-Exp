@@ -1,0 +1,3 @@
+[submodule "alpacc"]
+	path = alpacc
+	url = https://github.com/diku-dk/alpacc
