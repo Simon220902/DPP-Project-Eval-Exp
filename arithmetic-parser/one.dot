@@ -1,0 +1,18 @@
+digraph G {
+  rankdir=BT;
+  node [shape=circle, style=filled, fontname="Helvetica"];
+
+  N0 [label="0 : P0", fillcolor="#dbeafe"];
+  N1 [label="1 : P4", fillcolor="#dbeafe"];
+  N2 [label="2 : P9", fillcolor="#dbeafe"];
+  N3 [label="3 : '1'", fillcolor="#fde68a"];
+  N4 [label="4 : P7", fillcolor="#dbeafe"];
+  N5 [label="5 : P3", fillcolor="#dbeafe"];
+
+  N0 -> N0;
+  N1 -> N0;
+  N2 -> N1;
+  N3 -> N2;
+  N4 -> N1;
+  N5 -> N0;
+}
