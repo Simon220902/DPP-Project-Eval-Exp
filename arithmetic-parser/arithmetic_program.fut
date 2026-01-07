@@ -83,13 +83,23 @@ def makeAST (tree : [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
       let tree' = applyChanges tree changes
       let changes' = getChanges tree'
       in (changes', tree')
-  in tree
+  let terminal_indices = 
+    filter (\i ->
+      match (tree[i]).1
+      case #production _ -> false
+      case #terminal _ _ -> true
+    ) (indices tree)
+  let todo = scatter (replicate (length tree) (-1)) terminal_indices (indices terminal_indices) in
+  map (\i ->
+    let (pi, node) = tree[i] in
+    (todo[pi], node)
+  ) terminal_indices
 
 entry parse_to_primitive s =
   -- #none | #some [](i64, #production u8 | #terminal u8 (i64, i64))
   (match parse s
   case #some a ->
-    let ast = a in --makeAST a in
+    let ast = makeAST a in
     map (\ (p, rule) ->
           match rule
           case #production pi -> (p, 0u8, pi, -1i64, -1i64) -- 0 stands for production
