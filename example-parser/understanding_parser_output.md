@@ -10,7 +10,6 @@ T = a | "[" E "]" ;
 
 Conjecture about numbering of productions and terminals:
 
-
 ```
 #productions
 0 : E -> T E'
@@ -33,8 +32,6 @@ Result of running:
 [0]> parse "1+[2+3]"
             01234567 -- Where this is to help "indexing" wrt. terminals
 ```
-
-
 
 is
 
@@ -79,3 +76,61 @@ in the input string.
 
 The question then is how we get it to something of a more "reducible" form.
 For some of the nodes it is easy as they simply disappear like Production2 nodes. Production3 nodes always lead to a number terminal?
+
+
+
+
+
+
+
+
+## Another simpler example
+```
+[1]> parse "1 +2"
+#some [(0, #production 0),
+       (0, #production 3),
+       (1, #terminal 0 (0, 1)),
+       (0, #production 1),
+       (3, #terminal 1 (2, 3)),
+       (3, #production 3),
+       (5, #terminal 0 (3, 4)),
+       (3, #production 2)]
+```
+The result should be
+```
+-- Removing unnecessary information (#f is a forward node, #t is a terminal and #d stands for delete)
+[
+  (0, #f),
+  -- |  |
+  -- |  |______________
+  -- |                 |
+  (0, #f), --          |
+  -- |                 |
+  (1, #t (#num 1)), (0, #f),
+  --  ______________ |__________________
+  -- |               |                 |
+  (3, #t (#plus)), (3, #f), --         |
+  --                 |                 |
+                   (5, #t (#num 2)), (3, #d)]
+
+-- RESULT (after imaginary operation)
+-- Removing unnecessary information (#f is a forward node, #t is a terminal and #d stands for delete)
+Where we have removed #d (i.e. maybe some filter?), 
+
+[
+  (0, #f),
+  -- |  |
+  -- |  |______________
+  -- |                 |
+  (0, #f), --          |
+  -- |                 |
+  (1, #t (#num 1)), (0, #f),
+  --  ______________ |
+  -- |               |
+  (3, #t (#plus)), (3, #f),
+  --                 |
+                   (5, #t (#num 2))]
+
+Maybe in the end we don't remove any per se. just let them become forward nodes with no terminal children and then in the end they are removed?????
+
+```

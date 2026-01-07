@@ -1,0 +1,7 @@
+ALPACC:
+- When trying to load the example "paper_grammar.fut" I am not able to load it due to it loading some stuff.
+
+- I.e. should it maybe add some .pkg? or should futhark pkg be able to deem which are used in some file?
+
+futhark-data-python:
+- np.bool is deprecated, remove the line referencing it and np.bool_
