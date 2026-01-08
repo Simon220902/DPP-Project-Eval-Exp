@@ -1,5 +1,5 @@
 lib
 *.c
-# *.dot
-# *.svg
+*.dot
+*.svg
 arithmetic_program
