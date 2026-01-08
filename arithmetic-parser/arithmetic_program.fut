@@ -89,10 +89,10 @@ def makeAST (tree : [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
       case #production _ -> false
       case #terminal _ _ -> true
     ) (indices tree)
-  let todo = scatter (replicate (length tree) (-1)) terminal_indices (indices terminal_indices) in
+  let index_map = scatter (replicate (length tree) (-1)) terminal_indices (indices terminal_indices) in
   map (\i ->
     let (pi, node) = tree[i] in
-    (todo[pi], node)
+    (index_map[pi], node)
   ) terminal_indices
 
 entry parse_to_primitive s =
