@@ -1,0 +1,2 @@
+Here is how run a simple example:
+    ./run.sh "1+2" rasmus_test

@@ -1,8 +1,0 @@
-digraph G {
-  rankdir=BT;
-  node [shape=circle, style=filled, fontname="Helvetica"];
-
-
-
-
-}
