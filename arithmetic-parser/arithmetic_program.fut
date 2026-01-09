@@ -230,7 +230,7 @@ def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast
   --     strings
   --     |> map (map (\i -> let c = s[i] in if is_digit c then dtoi else if c == '-' then -1 else i32.highest))
   --   let scaled_digits =
-  --     map2 (\siota d -> map (\i -> d * 10 ** i) siota) iotas digits
+  --     map2 (\siota d -> map (\i -> d * 10 ** i) siota) iotas digits -- THIS IS NOW OUTDATED! Missing handling of sign!
   --   let nums = map (reduce (+) 0) scaled_digits
   --   in map (\n -> #some (#num n)) nums
   -- End of nested parallelism
@@ -258,11 +258,6 @@ def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast
                   if digits[digits_start_indices[sgmind]] == (-1) && i == 0 then 0
                   else length_of_strings[sgmind] - i - 1
                 in sign * digit * 10 ** (i32.i64 power)) II1 iotas
-    let _ = trace(scaled_digits)
-      -- Doesn't handle prefix-minus correctly e.g.
-      -- [2]> let s = "-1234" in makeActualAST s (get_ast s)
-      -- [(0, #some (#num -8766))]
-
     let nums = -- reduce inside map, but "cheating" via. histogram (slide 77) (don't know if it is the most efficient?)
       hist (+) 0 m II1 scaled_digits
     in map (\n -> #some (#num n)) nums
