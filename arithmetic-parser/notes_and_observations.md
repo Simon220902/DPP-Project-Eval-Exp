@@ -11,3 +11,5 @@ p(p(v)) = v
 - Heuristics for pointer exchange conflicts, seemingly operators win over contents.
 
 
+# Weird stuff
+What should we do with variables???? does it even make sense to have it???
