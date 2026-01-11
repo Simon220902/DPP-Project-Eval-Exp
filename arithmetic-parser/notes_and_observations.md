@@ -13,3 +13,9 @@ p(p(v)) = v
 
 # Weird stuff
 What should we do with variables???? does it even make sense to have it???
+
+
+# Tree Contraction
+
+Important stuff to remember:
+- Keep an array Arg of 2n entries (and Arg(v) = ARG[2*v] + ARG[2*v+1]). And the rake operation updates the parent's ARG entry corresponding to itself.
