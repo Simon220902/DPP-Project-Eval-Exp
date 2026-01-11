@@ -22,56 +22,46 @@ def getChanges ((tree: [](i64, parser.node u8 u8))) : []change =
   |> map (from_opt (-1, -1, -1))
   |> filter (!= (-1, -1, -1))
 
--- reduce_by_index new parent indices into tree
--- operator terminals always win
+-- Given a set of changes, apply them to the tree, resolving any conflicts
+-- (parent_indices, nodes)
 def applyChanges [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change) : [n](i64, parser.node u8 u8) =
-  -- Find the changes that should be applied
+  -- Helper to check if a node is an operator
+  let is_operator (node_idx: i64) : bool =
+    match tree[node_idx].1
+    case #terminal ti _ -> ti == 4 || ti == 5 || ti == 6 || ti == 7
+    case #production _ -> false
+
+  -- Resolve conflicts: operators win over non-operators when parents match
+  let resolve_conflict (a: change) (b: change) : change =
+    let (a_idx, a_p, _) = a
+    let (b_idx, b_p, _) = b
+    in if a_idx == -1 then b
+       else if b_idx == -1 then a
+       else if a_p == b_p  -- Parents match: operator wins
+       then if is_operator a_idx then a else b
+       else a              -- Parents differ: keep first
+
+  -- Find the changes that should be applied. We use (-1, -1, -1) as neutral/nil element
   let ne = (-1, -1, -1)
   let (_, pis, _) = unzip3 changes
   let dest = replicate n ne
-  let changes' =
-    reduce_by_index dest
-                    (\(a, pa, ppa) (b, pb, ppb) ->
-                       -- if a.p == b.p
-                       --   if a is operator   write a
-                       --   else               write b
-                       -- else
-                       --   write a
-                       if (a == -1)
-                       then (b, pb, ppb)
-                       else if (b == -1)
-                       then (a, pa, ppa)
-                       else if pa == pb
-                       then let (_, rule) = tree[a]
-                            in match rule
-                               case #production _ -> (b, pb, ppb)
-                               case #terminal ti _ ->
-                                 if (ti == 4) || (ti == 5) || (ti == 6) || (ti == 7)
-                                 then -- Operators (sensitive to the precise values from the parser)
-                                      (a, pa, ppa)
-                                 else (b, pb, ppb)
-                       else (a, pa, ppa))
-                    ne
-                    pis
-                    changes
+  let changes' = reduce_by_index dest resolve_conflict ne pis changes
   let changes' = filter (\(v, _, _) -> v != -1) changes'
-  -- if pi == ppi then it is a root
-  -- In this case, we want to update
-  -- then i should have i as parent
-  -- and pi should have i as parent
-  let (changes1, changes2) =
+
+  -- if pi == ppi then pi is a root. In this case, both i and pi should have i as parent
+  let (is, vs) =
     map (\(i, pi, ppi) ->
            if pi == ppi
-           then ((pi, i), (i, i))
-           else ((pi, i), (i, ppi)))
+           then [(pi, i), (i, i)]
+           else [(pi, i), (i, ppi)])
         changes'
+    |> flatten
     |> unzip
-  let (is1, vs1) = unzip changes1
-  let (is2, vs2) = unzip changes2
+
   -- Scatter into the tree
-  let (parent_indices, nodes) = unzip tree
-  let parent_indices = scatter (scatter (copy parent_indices) is1 vs1) is2 vs2
-  in zip parent_indices nodes
+  let (parents, nodes) = unzip tree
+  let parents' = scatter (copy parents) is vs
+  in zip parents' nodes
 
 def makeAST (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
   let tree =
