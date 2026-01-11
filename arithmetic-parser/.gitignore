@@ -3,3 +3,4 @@ lib
 *.dot
 *.svg
 arithmetic_program
+venv
