@@ -226,10 +226,11 @@ def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast
   -- End of nested parallelism
   
   -- Beginning of flattened version
+  -- Helper values
   let n = reduce (+) 0 length_of_strings
   let m = length length_of_strings
-  let (B1, iF) = mkFlagArray length_of_strings 0 (indices start_indices) -- :> ([m]i64, [n]i64)
-  let F = (mkFlagArray length_of_strings false (map (const true) start_indices)).1 :> [n]bool --(replicate m true)).1 :> [n]bool
+  let (B1, iF) = mkFlagArray length_of_strings 0 (indices start_indices)
+  let F = (mkFlagArray length_of_strings false (map (const true) start_indices)).1 :> [n]bool
   let II1 = sgmScan (+) 0 F (iF :> [n]i64)
   let II2 = map2 (\i sgm -> i - B1[sgm]) (iota n) II1
   -- Flattening rules from "L3and4-irreg-flattening.pdf"
