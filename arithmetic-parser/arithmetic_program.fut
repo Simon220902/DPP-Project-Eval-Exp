@@ -1,4 +1,5 @@
 import "lib/github.com/diku-dk/containers/opt"
+-- import "arithmetic2"
 import "arithmetic"
 
 --            (v, p(v), p(p(v)))
@@ -63,6 +64,7 @@ def applyChanges [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change
   let parents' = scatter (copy parents) is vs
   in zip parents' nodes
 
+
 def makeAST (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
   let tree =
     map (\(pi, n) ->
@@ -90,6 +92,89 @@ def makeAST (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
             let (pi, node) = tree[i]
             in (index_map[pi], node))
          terminal_indices
+
+
+
+-- For arithmetic2.fut
+-- T "num": 0
+-- TLit "(": 1
+-- TLit ")": 2
+-- TLit "*": 3
+-- TLit "+": 4
+-- TLit "-": 5
+-- TLit "/": 6
+-- T "ignore": 7
+
+def applyChanges2 [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change) : [n](i64, parser.node u8 u8) =
+  -- Helper to check if a node is an operator
+  let is_operator (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal ti _ -> ti == 3 || ti == 4 || ti == 5 || ti == 6
+    case #production _ -> false
+  -- Resolve conflicts: operators win over non-operators when parents match
+  let resolve_conflict (a: change) (b: change): change =
+    let (a_idx, a_p, _) = a
+    let (b_idx, b_p, _) = b
+    in if a_idx == -1
+       then b
+       else if b_idx == -1
+       then a
+       else if a_p == b_p
+       then -- Parents match: operator wins
+            if is_operator a_idx then a else b
+       else a
+  -- Parents differ: keep first
+
+  -- Find the changes that should be applied. We use (-1, -1, -1) as neutral/nil element
+  let ne = (-1, -1, -1)
+  let (_, pis, _) = unzip3 changes
+  let dest = replicate n ne
+  let changes' = reduce_by_index dest resolve_conflict ne pis changes
+  let changes' = filter (\(v, _, _) -> v != -1) changes'
+  -- if pi == ppi then pi is a root. In this case, both i and pi should have i as parent
+  let (is, vs) =
+    map (\(i, pi, ppi) ->
+           if pi == ppi
+           then [(pi, i), (i, i)]
+           else [(pi, i), (i, ppi)])
+        changes'
+    |> flatten
+    |> unzip
+  -- Scatter into the tree
+  let (parents, nodes) = unzip tree
+  let parents' = scatter (copy parents) is vs
+  in zip parents' nodes
+
+def makeAST2 (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
+  let tree =
+    map (\(pi, n) ->
+           match n
+           case #production _ -> (pi, n)
+           case #terminal ni _ ->
+             if ni == 1 || ni == 2
+             then (pi, #production 0)
+             else (pi, n))
+        tree
+  let changes = getChanges tree
+  let (_, tree) =
+    loop (changes, tree) while length changes != 0 do
+      let tree' = applyChanges tree changes
+      let changes' = getChanges tree'
+      in (changes', tree')
+  let terminal_indices =
+    filter (\i ->
+              match (tree[i]).1
+              case #production _ -> false
+              case #terminal _ _ -> true)
+           (indices tree)
+  let index_map = scatter (replicate (length tree) (-1)) terminal_indices (indices terminal_indices)
+  in map (\i ->
+            let (pi, node) = tree[i]
+            in (index_map[pi], node))
+         terminal_indices
+
+
+
 
 -- Making "actual" AST instead of the CST with all production nodes removeds
 -- Beginning of flattening helpers (from the handed out util.fut from Weekly Assignment 2)
@@ -155,6 +240,9 @@ def sgmScan 't [n]
 -- #var (i64, i64) is due to Futhark not letting me put #var []u8, this is probably what we would want in the end, but this must suffice for now! (or we should have some vtable thing?)
 type ast_node = #plus | #sub | #mul | #div | #num i32 | #var (i64, i64)
 
+type ast_node2 = #plus | #sub | #mul | #div | #num f32
+
+
 -- from slides "L6-advanced-techniques.pdf"
 
 -- | #var (i64, i64) -- I think exclude var for now?
@@ -179,22 +267,6 @@ def exscan f ne xs =
        (rotate (-1) (scan f ne xs))
 
 -- end of stuff from slides
-
-def string_to_ast_node [n] (s: [n]u8) : opt ast_node =
-  if n == 1
-  then -- An operator or a single digit number
-       match s[0]
-       case '+' -> #some #plus
-       case '-' -> #some #sub
-       case '*' -> #some #mul
-       case '/' -> #some #div
-       case c ->
-         if is_digit c
-         then #some (#num (dtoi c))
-         else #none
-  else #some (#num (atoi s))
-
--- #none -- Definitely a number
 
 -- assumes: tree has no element (_, #production _)
 def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast_node) =
@@ -235,7 +307,19 @@ def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast
   --     strings
   --     |> map (map (\i -> let c = s[i] in if is_digit c then dtoi else if c == '-' then -1 else i32.highest))
   --   let scaled_digits =
-  --     map2 (\siota d -> map (\i -> d * 10 ** i) siota) iotas digits -- THIS IS NOW OUTDATED! Missing handling of sign!
+  --     map2 (\siota digit_arr ->
+  --             map (\ i d ->
+  --                   let sign =
+  --                     if digit_arr[0] == (-1)
+  --                     then if i == 0 then 0 else -1
+  --                     else 1
+  --                   let power =
+  --                     if digit_arr[0] == (-1) && i == 0
+  --                     then 0
+  --                     else length digit_arr - i - 1
+  --                   in sign * d * 10 ** (i32.i64 power)
+  --               ) siota digit_arr
+  --             ) iotas digits
   --   let nums = map (reduce (+) 0) scaled_digits
   --   in map (\n -> #some (#num n)) nums
   -- End of nested parallelism
@@ -278,11 +362,153 @@ def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast
   -- End of flattened version
   in scatter ready_nodes (num_nodes_original_indices :> [m]i64) new_nodes |> zip parents
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+-- For Arithmetic2
+-- T "num": 0
+-- TLit "(": 1
+-- TLit ")": 2
+-- TLit "*": 3
+-- TLit "+": 4
+-- TLit "-": 5
+-- TLit "/": 6
+-- T "ignore": 7
+
+def makeActualAST2 (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast_node2) =
+  let (parents, concrete_nodes) = unzip tree
+  let ready_nodes =
+    map (\n ->
+           match n
+           case #production _ -> #none
+           -- sensitive to alpacc's terminal encoding
+           case #terminal 4 _ -> #some (#plus)
+           case #terminal 5 _ -> #some (#sub)
+           case #terminal 3 _ -> #some (#mul)
+           case #terminal 6 _ -> #some (#div)
+
+           -- The last case here should only be #num
+           case #terminal _ _ -> #none)
+        concrete_nodes
+  let (num_nodes_original_indices, num_nodes_info) =
+    zip (indices concrete_nodes) concrete_nodes
+    |> filter (\(_, n) ->
+                 match n
+                 case #terminal 0 _ -> true
+                 case _ -> false)
+    |> map (\(i, n) ->
+              match n
+              case #terminal _ (i1, i2) -> (i, (i1, i2 - i1))
+              case _ -> let _ = iota (-1) in (i, (-1, -1)))
+    |> unzip
+  let (start_indices, length_of_strings) =
+    unzip num_nodes_info
+  -- Beginning of nested parallelism version
+  -- let iotas = map iota length_of_strings
+  -- let strings =
+  --   iotas
+  --   |> map2 (\start_index siota -> map (start_index +) siota) start_indices
+  -- let new_nodes =
+  --   let digits =
+  --     strings
+  --     |> map (map (\i -> let c = s[i] in if is_digit c then dtoi else if c == '-' then -1 else i32.highest))
+  --   let dot_indices =
+  --     let dot_finder [l] (s : [l]u8) (i : i64) (j : i64) : i64 = -- assumes i,j \in {0, ..., l-1} and has l as neutral element
+  --       let i' = if i < l && s[i] == '.' then i else l
+  --       let j' = if j < l && s[j] == '.' then j else l
+  --       in i64.min i' j'
+  --     in map3 (\ s len siota -> reduce (dot_finder s) len siota ) strings length_of_strings iotas
+  --   let scaled_digits =
+  --     map2 (\siota digit_arr dot_idx ->
+  --             map (\ i d ->
+  --                   let sign =
+  --                     if digit_arr[0] == (-1)
+  --                     then if i == 0 then 0 else -1
+  --                     else 1
+  --                   let power =
+  --                     if digit_arr[0] == (-1) && i == 0
+  --                     then 0
+  --                     else dot_idx - i + (if i < dot_idx then - 1 else 0)
+  --                   in (f32.i32 sign) * (f32.i32 d) * 10.0 ** (f32.i64 power)
+  --               ) siota digit_arr
+  --             ) iotas digits dot_indices
+  --   let nums = map (reduce (+) 0) scaled_digits
+  --   in map (\n -> #some (#num n)) nums
+  -- End of nested parallelism
+
+  -- Beginning of flattened version
+  -- Helper values
+  let n = reduce (+) 0 length_of_strings
+  let m = length length_of_strings
+  let (B1, iF) = mkFlagArray length_of_strings 0 (indices start_indices)
+  let F = (mkFlagArray length_of_strings false (map (const true) start_indices)).1 :> [n]bool
+  let II1 = sgmScan (+) 0 F (iF :> [n]i64)
+  let II2 = map2 (\i sgm -> i - B1[sgm]) (iota n) II1
+  -- Flattening rules from "L3and4-irreg-flattening.pdf"
+  let iotas = II2
+  -- map iota (slide 54)
+  let strings = map2 (\sgmind i -> start_indices[sgmind] + i) II1 iotas
+  -- scalar variant to outer map (slide 81)
+  let new_nodes =
+    let digits =
+      -- clean map in map
+      strings
+      |> map (\i -> let c = s[i] in if is_digit c then dtoi c else if c == '-' then (-1) else 0) -- The last 0 is if it is '.' -- if c == '.' then 0 else i32.highest)
+    let digits_start_indices = exscan (+) 0 length_of_strings
+    -- We can make the following "cheats" to make it easier to flatten.
+    -- - map each with either its corresponding index in the list or i64.highest
+    -- - reduce_by_index i64.min i64.highest
+    -- - we map it, if it is i64.highest we replace it with the length of the corresponding.
+    let dot_indices =
+      let is = map2 (\stridx i -> if s[stridx] == '.' then i else i64.highest) strings iotas
+      in  map2 (\len i -> if i == i64.highest then len else i) (length_of_strings :> [m]i64) (hist i64.min i64.highest m II1 is)
+    let scaled_digits =
+      -- scalar variant to outer map (slide 81)
+      map2 (\sgmind i ->
+            let sign =
+              if digits[digits_start_indices[sgmind]] == (-1)
+              then if i == 0 then 0 else -1
+              else 1
+            let digit = digits[digits_start_indices[sgmind] + i]
+            let power =
+              if digits[digits_start_indices[sgmind]] == (-1) && i == 0
+              then 0
+              else dot_indices[sgmind] - i + (if i < dot_indices[sgmind] then - 1 else 0)
+            in (f32.i32 sign) * (f32.i32 digit) * 10.0 ** (f32.i64 power))
+            II1
+            iotas
+    let nums =
+      -- reduce inside map, but "cheating" via. histogram (slide 77) (don't know if it is the most efficient?)
+      hist (+) 0 m II1 scaled_digits
+    in map (\n -> #some (#num n)) nums
+  -- End of flattened version
+  in scatter ready_nodes (num_nodes_original_indices :> [m]i64) new_nodes |> zip parents
+
+
 -- Entry points
 
 entry get_ast s =
   match parse s
-  case #some a -> makeAST a
+  case #some a -> makeAST a -- makeAST2 a
   case #none -> []
 
 entry parse_to_primitive s =

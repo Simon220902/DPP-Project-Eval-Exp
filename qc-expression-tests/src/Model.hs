@@ -14,8 +14,8 @@ data Expr
 
 renderExpr :: Expr -> String
 renderExpr (Lit n)   = show n
-renderExpr (Add a b) = "(" ++ renderExpr a ++ "+" ++ renderExpr b ++ ")"
-renderExpr (Mul a b) = "(" ++ renderExpr a ++ "*" ++ renderExpr b ++ ")"
+renderExpr (Add a b) = "(" ++ renderExpr a ++ " + " ++ renderExpr b ++ ")" -- The spaces are mainly for later, when we have minus to avoid parser confusion with prefix-minus
+renderExpr (Mul a b) = "(" ++ renderExpr a ++ " * " ++ renderExpr b ++ ")"
 
 modelEval :: Expr -> Int32
 modelEval (Lit x) = x
