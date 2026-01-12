@@ -193,49 +193,51 @@ def expression_contraction' [n] (tree: [n](i64, node)) : i32 =
   let parents' = map (\i -> if arg arg_arr i == 0 && parents[i] != -2 then -1 else parents[i]) (indices tree)
   -- We use the old arg_arr on purpose
   -- Contraction
-  let real_roots = filter (\v -> parents'[v] == -2 && arg arg_arr' v == 0) (iota n)
-  let (_arg_arr, _parents_arr, _side_arr, _val_arr, ab_arr, label_arr, real_roots) =
-    loop (arg_arr, parents_arr, side_arr, val_arr, ab_arr, label_arr, real_roots) = (arg_arr', parents', side_arr, val_arr, ab_arr, label_arr', real_roots)
-    while length real_roots == 0 do
+  let final_root : i64 = -1
+  let (_arg_arr, _parents_arr, _side_arr, _val_arr, ab_arr, label_arr, final_root) =
+    loop (arg_arr, parents_arr, side_arr, val_arr, ab_arr, label_arr, final_root) = (arg_arr', parents', side_arr, val_arr, ab_arr, label_arr', final_root)
+    while final_root == -1 do
       let (parents_arr', side_arr', val_arr', ab_arr', label_update_idxs_vals) =
-        map (\v ->
-               let v_rec = {parent = parents_arr[v], side = side_arr[v], value = val_arr[v], a = ab_arr[v].0, b = ab_arr[v].1, update_idx = -1i64, label_update_val = i32.lowest}
-               in if v_rec.parent >= 0
-                  then match arg arg_arr v
-                       case 0 ->
-                         let new_val = eval nodes[v] label_arr[2 * v + 0] label_arr[2 * v + 1]
-                         in v_rec with value = new_val
-                                  with update_idx = 2 * v_rec.parent + side_to_i64 v_rec.side
-                                  with label_update_val = v_rec.a * new_val + v_rec.b
-                                  with parent = -1
-                       case 1 ->
-                         if arg arg_arr v_rec.parent == 1
-                         then let (a', b') = simplify (v_rec.a, v_rec.b) ab_arr[v_rec.parent] nodes[v_rec.parent] label_arr[2 * v_rec.parent + side_to_i64 (side_to_sib v_rec.side)]
-                              in v_rec with a = a'
-                                       with b = b'
-                                       with parent = parents_arr[v_rec.parent]
-                         else v_rec
-                       case _ -> v_rec
-                  else v_rec)
-            (iota n)
+        map5 (\v p s va (a, b) ->
+              let v_rec = {parent = p, side = s, value = va, a = a, b = b, update_idx = -1i64, label_update_val = i32.lowest} in
+              if v_rec.parent >= 0
+              then 
+                match arg arg_arr v
+                case 0 ->
+                  let new_val = eval nodes[v] label_arr[2 * v + 0] label_arr[2 * v + 1]
+                  in v_rec with value = new_val
+                            with update_idx = 2 * v_rec.parent + side_to_i64 v_rec.side
+                            with label_update_val = v_rec.a * new_val + v_rec.b
+                            with parent = -1
+                case 1 ->
+                  if arg arg_arr v_rec.parent == 1
+                  then let (a', b') = simplify (v_rec.a, v_rec.b) ab_arr[v_rec.parent] nodes[v_rec.parent] label_arr[2 * v_rec.parent + side_to_i64 (side_to_sib v_rec.side)]
+                        in v_rec with a = a'
+                                with b = b'
+                                with parent = parents_arr[v_rec.parent]
+                  else v_rec
+                case _ -> v_rec
+              else v_rec)
+            (iota n) parents_arr side_arr val_arr ab_arr
         |> unziprec
       let (update_idxs, label_update_vals) = unzip label_update_idxs_vals
       let label_arr' = scatter label_arr update_idxs label_update_vals
       let arg_arr' = scatter arg_arr update_idxs (replicate n 0)
-      let real_roots' = filter (\v -> parents_arr'[v] == -2 && arg arg_arr' v == 0) (iota n)
-      in (arg_arr', parents_arr', side_arr', val_arr', ab_arr', label_arr', real_roots')
+      let final_root' = 
+        let tmp = scatter [-1] (tabulate n (\v -> i64.bool (parents_arr'[v] == -2 && arg arg_arr' v == 0) - 1)) (indices nodes)
+        in tmp[0]
+      in (arg_arr', parents_arr', side_arr', val_arr', ab_arr', label_arr', final_root')
   -- Final result
-  in if length real_roots == 1
-     then let root = real_roots[0]
-          let x_root =
-            (match nodes[root]
-             case #plus -> label_arr[2 * root] + label_arr[2 * root + 1]
-             case #mul -> label_arr[2 * root] * label_arr[2 * root + 1]
-             case #num v -> v
-             case _ -> assert false i32.lowest)
-          let (a, b) = ab_arr[root]
-          in a * x_root + b
-     else assert false 0
+  in 
+    let root = final_root
+    let x_root =
+      (match nodes[root]
+        case #plus -> label_arr[2 * root] + label_arr[2 * root + 1]
+        case #mul -> label_arr[2 * root] * label_arr[2 * root + 1]
+        case #num v -> v
+        case _ -> assert false i32.lowest)
+    let (a, b) = ab_arr[root]
+    in a * x_root + b
 
 entry parse_and_evaluate (s: []u8) =
   get_ast s
