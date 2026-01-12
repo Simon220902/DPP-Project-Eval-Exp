@@ -19,3 +19,6 @@ What should we do with variables???? does it even make sense to have it???
 
 Important stuff to remember:
 - Keep an array Arg of 2n entries (and Arg(v) = ARG[2*v] + ARG[2*v+1]). And the rake operation updates the parent's ARG entry corresponding to itself.
+
+
+[Reid-Miller, Miller & Modugno](Figure 2.15 is wrong the last step is wrong in that the lowest plus node that gets compressed should have been raked.)
