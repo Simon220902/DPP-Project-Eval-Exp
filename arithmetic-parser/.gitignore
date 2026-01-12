@@ -3,4 +3,6 @@ lib
 *.dot
 *.svg
 arithmetic_program
+parallel_tree_contraction
 venv
+/pycache/*
