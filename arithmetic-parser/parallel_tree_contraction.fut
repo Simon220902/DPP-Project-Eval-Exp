@@ -215,6 +215,7 @@ def expression_contraction' [n] (tree: [n](i64, node)) : i32 =
                         in v_rec with a = a'
                                 with b = b'
                                 with parent = parents_arr[v_rec.parent]
+                                with side = side_arr[v_rec.parent]
                   else v_rec
                 case _ -> v_rec
               else v_rec)
