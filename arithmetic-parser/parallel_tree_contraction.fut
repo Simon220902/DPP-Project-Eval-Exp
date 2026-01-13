@@ -133,16 +133,16 @@ def expression_contraction [n] (animate_traces: bool) (tree: [n](i64, node)) : i
         let tmp = scatter [-1] (tabulate n (\v -> i64.bool (parents_arr'[v] == -2 && arg arg_arr' v == 0) - 1)) (indices nodes)
         in tmp[0]
       in (arg_arr', parents_arr', side_arr', val_arr', ab_arr', label_arr', final_root')
-  -- Final result
+  -- Animation trace
   let _ = a_trace (arg_arr, parents_arr, side_arr, val_arr, ab_arr, label_arr, final_root)
-  let root = final_root
+  -- Final result
   let x_root =
-    (match nodes[root]
-     case #plus -> label_arr[2 * root] + label_arr[2 * root + 1]
-     case #mul -> label_arr[2 * root] * label_arr[2 * root + 1]
+    (match nodes[final_root]
+     case #plus -> label_arr[2 * final_root] + label_arr[2 * final_root + 1]
+     case #mul -> label_arr[2 * final_root] * label_arr[2 * final_root + 1]
      case #num v -> v
      case _ -> assert false i32.lowest)
-  let (a, b) = ab_arr[root]
+  let (a, b) = ab_arr[final_root]
   in a * x_root + b
 
 entry parse_and_evaluate_base (s: []u8) (animate_traces: bool) =
