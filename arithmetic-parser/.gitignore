@@ -6,3 +6,6 @@ arithmetic_program
 parallel_tree_contraction
 venv
 /pycache/*
+/__pycache__/*
+/media/*
+trace
