@@ -155,6 +155,15 @@ def makeAST2 (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
              then (pi, #production 0)
              else (pi, n))
         tree
+  -- Terminal Encoding: 
+  -- T "num": 0
+  -- TLit "(": 1
+  -- TLit ")": 2
+  -- TLit "*": 3
+  -- TLit "+": 4
+  -- TLit "-": 5
+  -- TLit "/": 6
+  -- T "ignore": 7
   let changes = getChanges tree
   let (_, tree) =
     loop (changes, tree) while length changes != 0 do
@@ -509,6 +518,11 @@ def makeActualAST2 (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt as
 entry get_ast s =
   match parse s
   case #some a -> makeAST a -- makeAST2 a
+  case #none -> []
+
+entry get_ast2 s =
+  match parse s
+  case #some a -> makeAST2 a
   case #none -> []
 
 entry parse_to_primitive s =
