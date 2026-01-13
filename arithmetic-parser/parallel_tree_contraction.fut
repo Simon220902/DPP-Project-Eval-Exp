@@ -25,7 +25,7 @@ def eval (n: node) (l: i32) (r: i32) : i32 =
 
 -- Preconditions:
 -- - The root of the tree has -2 as parent.
-def make_side_and_arg_arr [n] (tree: [n](i64, node)) : ([n]side, [n * 2]u8) =
+def make_side_arr [n] (tree: [n](i64, node)) : [n]side =
   let (parents, _) = unzip tree
   let idxs = indices tree
   let left_right_tuples =
@@ -34,21 +34,14 @@ def make_side_and_arg_arr [n] (tree: [n](i64, node)) : ([n]side, [n * 2]u8) =
                     (i64.highest, i64.lowest)
                     parents
                     (map (\i -> (i, i)) idxs)
-  in ( map2 (\idx p_idx ->
-               if p_idx < 0
-               then #L
-               else if left_right_tuples[p_idx].0 == idx
-               then #L
-               else #R)
-            idxs
-            parents
-     , map (\(l, r) ->
-              [ 1 - u8.bool (l == i64.highest)
-              , 1 - u8.bool (r == i64.lowest)
-              ])
-           left_right_tuples
-       |> flatten
-     )
+  in map2 (\idx p_idx ->
+             if p_idx < 0
+             then #L
+             else if left_right_tuples[p_idx].0 == idx
+             then #L
+             else #R)
+          idxs
+          parents
 
 def side_to_i64 (s: side) =
   match s
@@ -62,30 +55,39 @@ def side_to_sib (s: side) : side =
 
 def unziprec [n] (arr: [n]{parent: i64, side: side, value: i32, a: i32, b: i32, update_idx: i64, label_update_val: i32}) =
   map (\r -> (r.parent, r.side, r.value, (r.a, r.b), (r.update_idx, r.label_update_val))) arr
-  |> -- is this recognized by the compiler to be a O(1) operation?
-     unzip5
+  |> unzip5
 
 -- Preconditions:
 -- - The root of the tree has -2 as parent.
 def expression_contraction [n] (animate_traces: bool) (tree: [n](i64, node)) : i32 =
-  -- Arrays to maintain
+  -- Trace for animation
   let a_trace x = if animate_traces then trace x else x
+  -- Arrays to maintain
   let (parents, nodes) = unzip tree
-  let _ = a_trace nodes
-  let (side_arr, arg_arr): ([n]side, [n * 2]u8) = make_side_and_arg_arr tree
+  let side_arr: [n]side = make_side_arr tree
+  let arg_arr: [n * 2]u8 = scatter (replicate (n * 2) 0) (map2 (\p s -> p * 2 + (side_to_i64 s)) parents side_arr) (replicate n 1)
   let label_arr: [n * 2]i32 = replicate (n * 2) 0i32
   let val_arr: [n]i32 = map (\n -> match n case #num v -> v case _ -> i32.lowest) nodes
+  -- Arg function
   let arg (args: []u8) (v: i64): u8 = args[2 * v] + args[2 * v + 1]
+  -- Trace for animation
+  let _ = a_trace nodes
   let _ = a_trace (arg_arr, parents, side_arr, val_arr, (replicate n (0, 0)), label_arr, -1i64)
-  -- Initialisation
+  -- Initialisation step
   let ab_arr = replicate n (1, 0)
-  let (label_arr', arg_arr') =
-    let (update_idxs, label_update_vals) =
-      filter (\i -> arg arg_arr i == 0) (indices tree)
-      |> map (\i -> (2 * parents[i] + side_to_i64 side_arr[i], val_arr[i]))
-      |> unzip
-    in (scatter (copy label_arr) update_idxs label_update_vals, scatter (copy arg_arr) update_idxs (map (const 0u8) update_idxs))
   let parents' = map (\i -> if arg arg_arr i == 0 && parents[i] != -2 then -1 else parents[i]) (indices tree)
+  let (update_idxs, label_update_vals) =
+    map4 (\i p s v ->
+            if arg arg_arr i == 0
+            then (2 * p + side_to_i64 s, v)
+            else (-1, v))
+         (indices tree)
+         parents
+         side_arr
+         val_arr
+    |> unzip
+  let label_arr' = scatter label_arr update_idxs label_update_vals
+  let arg_arr' = scatter arg_arr update_idxs (map (const 0u8) update_idxs)
   -- We use the old arg_arr on purpose
   -- Contraction
   let final_root: i64 = -1
