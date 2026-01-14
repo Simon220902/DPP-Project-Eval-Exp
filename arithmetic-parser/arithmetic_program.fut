@@ -57,12 +57,13 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
   let (_, pis, _) = unzip3 changes
   let dest = replicate n ne
   let changes' = reduce_by_index dest resolve_conflict ne pis changes
-  let changes' = filter (\(v, _, _) -> v != -1) changes'
   -- if pi == ppi then pi is a root. In this case, both i and pi should have i as parent
   let (is, vs) =
     map (\(i, pi, ppi) ->
            if pi == ppi
            then [(pi, i), (i, i)]
+           else if i == -1
+           then [(i,i), (i,i)]
            else [(pi, i), (i, ppi)])
         changes'
     |> flatten

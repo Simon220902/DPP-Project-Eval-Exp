@@ -10,7 +10,7 @@ INPUT="$1"
 
 {
   echo ":load parallel_tree_contraction.fut"
-  echo "parse_and_evaluate_animate_trace \"${INPUT}\""
+  echo "parse_and_evaluate_animate_trace2 \"${INPUT}\""
 } | futhark repl \
   | awk '
     /^[[:space:]]*\[[0-9]+\]>[[:space:]]*trace:/ {
