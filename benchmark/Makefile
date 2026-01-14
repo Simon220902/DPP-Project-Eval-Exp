@@ -1,6 +1,6 @@
 clean:
 	rm -rf data
-	rm benchmark.c benchmark
+	rm -f benchmark.c benchmark
 
 dataset: clean
 	mkdir data
