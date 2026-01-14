@@ -24,11 +24,14 @@ def makeChange ((tree: [](i64, Arithmetic.node))) (v_idx: i64) : opt change =
           case #production _ -> #some (v_idx, p_idx, pp_idx)
           case #terminal _ _ -> #none
 
+def continue [n] (changes: [n]change) : bool = 
+  let tmp = scatter [false] (map (\c -> if c == (-1, -1, -1) then -1 else 0) changes) (replicate n true)
+  in tmp[0]
+
 -- Get all potential changes
 def getChanges ((tree: [](i64, Arithmetic.node))) : []change =
   map (makeChange tree) (indices tree)
   |> map (from_opt (-1, -1, -1))
-  |> filter (!= (-1, -1, -1))
 
 -- Given a set of changes, apply them to the tree, resolving any conflicts
 -- (parent_indices, nodes)
@@ -85,11 +88,13 @@ def makeAST (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
              else (pi, n))
         tree
   let changes = getChanges tree
-  let (_, tree) =
-    loop (changes, tree) while length changes != 0 do
+  let keep_going = continue changes
+  let (_, tree, _) =
+    loop (changes, tree, keep_going) while keep_going do
       let tree' = applyChanges tree changes
       let changes' = getChanges tree'
-      in (changes', tree')
+      let keep_going' = continue changes'
+      in (changes', tree', keep_going')
   let terminal_indices =
     filter (\i ->
               match (tree[i]).1
@@ -174,11 +179,13 @@ def makeAST2 (tree: [](i64, Arithmetic2.node)) : [](i64, Arithmetic2.node) =
   -- TLit "/": 6
   -- T "ignore": 7
   let changes = getChanges tree
-  let (_, tree) =
-    loop (changes, tree) while length changes != 0 do
+  let keep_going = continue changes
+  let (_, tree, _) =
+    loop (changes, tree, keep_going) while keep_going do
       let tree' = applyChanges tree changes
       let changes' = getChanges tree'
-      in (changes', tree')
+      let keep_going' = continue changes'
+      in (changes', tree', keep_going')
   let terminal_indices =
     filter (\i ->
               match (tree[i]).1
