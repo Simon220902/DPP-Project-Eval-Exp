@@ -19,7 +19,7 @@ data Expr
   deriving (Show, Eq)
 
 data Expr2
-  = Lit2 Float
+  = Lit2 Double
   | Add2 Expr2 Expr2
   | Mul2 Expr2 Expr2
   | Div2 Expr2 Expr2
@@ -46,14 +46,14 @@ modelEval (Mul a b) = (modelEval a) * (modelEval b)
 approxEq :: (Ord a, Floating a) => a -> a -> a -> Bool
 approxEq eps x y = abs (x - y) <= eps
 
-modelEval2 :: Expr2 -> Float
+modelEval2 :: Expr2 -> Double
 modelEval2 (Lit2 n)   = n
 modelEval2 (Add2 a b) = (modelEval2 a) + (modelEval2 b)
 modelEval2 (Mul2 a b) = (modelEval2 a) * (modelEval2 b)
-modelEval2 (Div2 a b) =
-  let (aVal, bVal) = (modelEval2 a, modelEval2 b) in
-  if approxEq 1e-12 bVal 0.0 then 0.0 / 0.0
-  else aVal / bVal
+modelEval2 (Div2 a b) = (modelEval2 a) / (modelEval2 b)
+  -- let (aVal, bVal) = (modelEval2 a, modelEval2 b) in
+  -- if approxEq 1e-12 bVal 0.0 then 0.0 / 0.0
+  -- else aVal / bVal
 modelEval2 (Sub2 a b) = (modelEval2 a) - (modelEval2 b)
 
 instance Arbitrary Expr where

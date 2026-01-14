@@ -265,7 +265,7 @@ def sgmScan 't [n]
 -- #var (i64, i64) is due to Futhark not letting me put #var []u8, this is probably what we would want in the end, but this must suffice for now! (or we should have some vtable thing?)
 type ast_node = #plus | #sub | #mul | #div | #num i32 | #var (i64, i64)
 
-type ast_node2 = #plus | #sub | #mul | #div | #num f32
+type ast_node2 = #plus | #sub | #mul | #div | #num f64
 
 
 -- from slides "L6-advanced-techniques.pdf"
@@ -473,7 +473,7 @@ def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast
   --                     if digit_arr[0] == (-1) && i == 0
   --                     then 0
   --                     else dot_idx - i + (if i < dot_idx then - 1 else 0)
-  --                   in (f32.i32 sign) * (f32.i32 d) * 10.0 ** (f32.i64 power)
+  --                   in (f64.i32 sign) * (f64.i32 d) * 10.0 ** (f64.i64 power)
   --               ) siota digit_arr
   --             ) iotas digits dot_indices
   --   let nums = map (reduce (+) 0) scaled_digits
@@ -518,7 +518,7 @@ def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast
               if digits[digits_start_indices[sgmind]] == (-1) && i == 0
               then 0
               else dot_indices[sgmind] - i + (if i < dot_indices[sgmind] then - 1 else 0)
-            in (f32.i32 sign) * (f32.i32 digit) * 10.0 ** (f32.i64 power))
+            in (f64.i32 sign) * (f64.i32 digit) * 10.0 ** (f64.i64 power))
             II1
             iotas
     let nums =

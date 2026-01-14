@@ -46,5 +46,5 @@ main = do
     _ -> do
       putStrLn "Usage:"
       putStrLn "  generate-dataset expr <count>   - Generate Expr (Int32) dataset"
-      putStrLn "  generate-dataset expr2 <count>  - Generate Expr2 (Float) dataset"
+      putStrLn "  generate-dataset expr2 <count>  - Generate Expr2 (Double) dataset"
       putStrLn "  generate-dataset both <count>   - Generate both datasets"
