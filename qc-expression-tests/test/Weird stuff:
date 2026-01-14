@@ -1,0 +1,11 @@
+Weird stuff:
+
+Weird stuff with the new evaluator:
+[6]> let s = "(1.0- ((0.0 * ((0.0 - 0.0) - (0.0 + 0.0))) / 0.1))" in parse_and_evaluate2 s
+10.0
+
+VS. 
+[7]> let s = "(1.0- ((0.0 * ((0.0 - 0.0) - 0.0)) / 0.1))" in parse_and_evaluate2 s
+1.0
+
+1.0 is correct for both but why does that happen??? hmm

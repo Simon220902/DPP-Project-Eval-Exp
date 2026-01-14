@@ -11,10 +11,9 @@ import Text.Read (readMaybe)
 import Model
 
 main :: IO ()
-main =
-  quickCheckWith stdArgs { maxSuccess = 500 }
-    -- $  within 10000000 prop_cMatchesModel
-    $ within 10000000 prop_cMatchesModel2
+main = do
+  quickCheckWith stdArgs { maxSuccess = 500 } $ within 10000000 prop_cMatchesModel
+  quickCheckWith stdArgs { maxSuccess = 500 } $ within 10000000 prop_cMatchesModel2
 
 instance Arbitrary Expr where
   arbitrary = sized genExpr

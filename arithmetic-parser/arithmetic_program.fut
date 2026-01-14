@@ -1,12 +1,20 @@
 import "lib/github.com/diku-dk/containers/opt"
--- import "arithmetic2"
-import "arithmetic"
+module Arithmetic = {
+  import "arithmetic"
+  let parse = parse
+  type node = parser.node u8 u8
+}
+module Arithmetic2 = {
+  import "arithmetic2"
+  let parse = parse
+  type node = parser.node u8 u8
+}
 
 --            (v, p(v), p(p(v)))
 type change = (i64, i64, i64)
 
 -- Given a node id, figure out if we could exchange parent pointers
-def makeChange ((tree: [](i64, parser.node u8 u8))) (v_idx: i64) : opt change =
+def makeChange ((tree: [](i64, Arithmetic.node))) (v_idx: i64) : opt change =
   let (p_idx, rule) = tree[v_idx]
   in match rule
      case #production _ -> #none
@@ -17,14 +25,14 @@ def makeChange ((tree: [](i64, parser.node u8 u8))) (v_idx: i64) : opt change =
           case #terminal _ _ -> #none
 
 -- Get all potential changes
-def getChanges ((tree: [](i64, parser.node u8 u8))) : []change =
+def getChanges ((tree: [](i64, Arithmetic.node))) : []change =
   map (makeChange tree) (indices tree)
   |> map (from_opt (-1, -1, -1))
   |> filter (!= (-1, -1, -1))
 
 -- Given a set of changes, apply them to the tree, resolving any conflicts
 -- (parent_indices, nodes)
-def applyChanges [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change) : [n](i64, parser.node u8 u8) =
+def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) : [n](i64, Arithmetic.node) =
   -- Helper to check if a node is an operator
   let is_operator (node_idx: i64): bool =
     match tree[node_idx].1
@@ -65,7 +73,7 @@ def applyChanges [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change
   in zip parents' nodes
 
 
-def makeAST (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
+def makeAST (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
   let tree =
     map (\(pi, n) ->
            match n
@@ -105,7 +113,7 @@ def makeAST (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
 -- TLit "/": 6
 -- T "ignore": 7
 
-def applyChanges2 [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change) : [n](i64, parser.node u8 u8) =
+def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change) : [n](i64, Arithmetic2.node) =
   -- Helper to check if a node is an operator
   let is_operator (node_idx: i64): bool =
     match tree[node_idx].1
@@ -145,7 +153,7 @@ def applyChanges2 [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]chang
   let parents' = scatter (copy parents) is vs
   in zip parents' nodes
 
-def makeAST2 (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
+def makeAST2 (tree: [](i64, Arithmetic2.node)) : [](i64, Arithmetic2.node) =
   let tree =
     map (\(pi, n) ->
            match n
@@ -278,7 +286,7 @@ def exscan f ne xs =
 -- end of stuff from slides
 
 -- assumes: tree has no element (_, #production _)
-def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast_node) =
+def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_node) =
   let (parents, concrete_nodes) = unzip tree
   let ready_nodes =
     map (\n ->
@@ -403,7 +411,7 @@ def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast
 -- TLit "/": 6
 -- T "ignore": 7
 
-def makeActualAST2 (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast_node2) =
+def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast_node2) =
   let (parents, concrete_nodes) = unzip tree
   let ready_nodes =
     map (\n ->
@@ -516,14 +524,14 @@ def makeActualAST2 (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt as
 -- Entry points
 
 entry get_ast s =
-  match parse s
+  match Arithmetic.parse s :> opt ([](i64, Arithmetic.node))
   case #some a -> makeAST a -- makeAST2 a
-  case #none -> []
+  case #none -> assert false []
 
 entry get_ast2 s =
-  match parse s
+  match Arithmetic2.parse s :> opt ([](i64, Arithmetic2.node))
   case #some a -> makeAST2 a
-  case #none -> []
+  case #none -> assert false []
 
 entry parse_to_primitive s =
   get_ast s
