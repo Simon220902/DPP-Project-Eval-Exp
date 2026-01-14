@@ -13,16 +13,16 @@ build:
 	futhark c benchmark.fut
 
 parse_expression:
-	futhark bench --backend=c parse_expression benchmark.fut 
+	futhark bench --backend=c -e parse_expression benchmark.fut 
 
 parse_raw_cst:
-	futhark bench --backend=c parse_raw_cst benchmark.fut 
+	futhark bench --backend=c -e parse_raw_cst benchmark.fut 
 
 generate_ast:
-	futhark bench --backend=c generate_ast benchmark.fut 
+	futhark bench --backend=c -e generate_ast benchmark.fut 
 
 evaluate_tree:
-	futhark bench --backend=c evaluate_tree benchmark.fut 
+	futhark bench --backend=c -e evaluate_tree benchmark.fut 
 
 bench:
 	futhark bench --backend=c benchmark.fut
