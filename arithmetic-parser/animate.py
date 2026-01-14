@@ -4,20 +4,20 @@ import ast
 def parse_trace_tuple(trace_str):
     """Parse a single trace tuple."""
     try:
-        trace_str = trace_str.replace('#L', '"L"').replace('#R', '"R"')
+        trace_str = trace_str.replace('#L', '"L"').replace('#R', '"R"').replace('-f32.inf', "-123.0")
         parsed = ast.literal_eval(trace_str)
         
         if len(parsed) != 7:
             return None
         
-        arg_arr, parents_arr, side_arr, val_arr, ab_arr, label_arr, final_root = parsed
+        arg_arr, parents_arr, side_arr, val_arr, abcd_arr, label_arr, final_root = parsed
         
         return {
             'arg_arr': arg_arr,
             'parents_arr': parents_arr,
             'side_arr': side_arr,
             'val_arr': val_arr,
-            'ab_arr': ab_arr,
+            'abcd_arr': abcd_arr,
             'label_arr': label_arr,
             'final_root': final_root
         }
@@ -46,6 +46,10 @@ def parse_trace_file(filename):
                 node_types.append('+')
             elif item.startswith('#mul'):
                 node_types.append('*')
+            elif item.startswith('#sub'):
+                node_types.append('-')
+            elif item.startswith('#div'):
+                node_types.append('/')
             else:
                 assert False, "Unknown node type in trace."
 
@@ -84,7 +88,7 @@ class TreeContractionAnimation(Scene):
                 op = Text(node_types[idx], font_size=14)
                 ll = Text(str(state['label_arr'][2*idx]), font_size=14) if state['arg_arr'][2*idx] == 0 else Text("", font_size=14)
                 lr = Text(str(state['label_arr'][2*idx+1]), font_size=14) if state['arg_arr'][2*idx+1] == 0 else Text("", font_size=14)
-                ab = Text(str(state['ab_arr'][idx]), font_size=14)
+                ab = Text(str(state['abcd_arr'][idx]), font_size=14)
                 return VGroup(ll, op, lr, ab)
         
         def update_label(node, parent_index, labels, new_labels):
@@ -126,7 +130,7 @@ class TreeContractionAnimation(Scene):
         
             max_depth = max(get_depth(i) for i in range(len(nodes_group)))
             tree_height = max_depth * 1.25 + 1
-            root_y_offset = UP * tree_height / 2
+            root_y_offset = UP * tree_height / 2 + DOWN
             
             root_count = sum(1 for p in parents_arr if p == -2)
             root_num = 0
@@ -141,7 +145,7 @@ class TreeContractionAnimation(Scene):
                 
                 if parent_index == -2:
                     node.set_color(RED)
-                    node.move_to(root_y_offset + 1.5*LEFT*root_num - 1.5*LEFT*root_count/2)
+                    node.move_to(root_y_offset + 1.75*LEFT*root_num - 1.5*LEFT*root_count/2)
                     root_num += 1
                 elif parent_index == -1:
                     node.move_to((6 - int(empty_num/8))*LEFT + UP*(empty_num % 8) - UP*min(3.5, empty_count/2))
@@ -151,7 +155,7 @@ class TreeContractionAnimation(Scene):
                 else:
                     # Position below the parent node (parent is guaranteed to be positioned)
                     side = states[state_idx]['side_arr'][i]
-                    offset = 1.25 * DOWN + 1.5 * (LEFT if side == "L" else RIGHT)
+                    offset = 1 * DOWN + 1.35 * (LEFT if side == "L" else RIGHT)
                     node.move_to(nodes_group[parent_index].get_center() + offset)
                 
                 # Update label text and position

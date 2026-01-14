@@ -222,7 +222,7 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
   let arg (args: []u8) (v: i64): u8 = args[2 * v] + args[2 * v + 1]
   -- Trace for animation
   let _ = a_trace nodes
-  let _ = a_trace (arg_arr, parents, side_arr, val_arr, (replicate n (0, 0)), label_arr, -1i64)
+  let _ = a_trace (arg_arr, parents, side_arr, val_arr, (replicate n (0, 0, 0, 0)), label_arr, -1i64)
   -- Initialisation step
   let linfun_arr = replicate n (1f32, 0f32, 0f32, 1f32)
   let parents' = map (\i -> if arg arg_arr i == 0 && parents[i] != -2 then -1 else parents[i]) (indices tree)
