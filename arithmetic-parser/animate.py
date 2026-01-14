@@ -41,7 +41,7 @@ def parse_trace_file(filename):
         for item in node_type_trace.split(','):
             item = item.strip()
             if item.startswith('#num'):
-                node_types.append(' ')
+                node_types.append(item.split('#num ')[1])
             elif item.startswith('#plus'):
                 node_types.append('+')
             elif item.startswith('#mul'):
