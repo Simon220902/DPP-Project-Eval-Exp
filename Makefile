@@ -5,5 +5,4 @@ test:
 	cd qc-expression-tests && \
 	cabal test
 
-test_c: ptc_bin
-	test
+test_c: ptc_bin test
