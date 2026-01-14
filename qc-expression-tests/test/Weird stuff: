@@ -1,7 +1,7 @@
 Weird stuff:
 
 Weird stuff with the new evaluator:
-[6]> let s = "(1.0- ((0.0 * ((0.0 - 0.0) - (0.0 + 0.0))) / 0.1))" in parse_and_evaluate2 s
+[6]> let s = "(1.0 - ((0.0 * ((0.0 - 0.0) - (0.0 + 0.0))) / 0.1))" in parse_and_evaluate2 s
 10.0
 
 VS. 
@@ -9,3 +9,8 @@ VS.
 1.0
 
 1.0 is correct for both but why does that happen??? hmm
+
+
+                                -- let (a', b', c', d') =
+                                --   partially_apply (a, b, c, d) nodes[p] (side_to_sib s) label_arr[2 * p + side_to_i64 (side_to_sib s)]
+                                --   -- |> compose linfun_arr[p]

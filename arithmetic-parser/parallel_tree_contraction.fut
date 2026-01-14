@@ -21,7 +21,10 @@ type node2 = ast_node2
 type~ linear_fun = (f32, f32, f32, f32)
 
 def compose ((pa, pb, pc, pd): linear_fun) ((va, vb, vc, vd): linear_fun) : linear_fun =
-  (pa * va + pb * vc, pa * vb + pb * vd, pc * va + pd * vc, pc * vb + pd * vd)
+  (pa * va + pb * vc,
+   pa * vb + pb * vd,
+   pc * va + pd * vc,
+   pc * vb + pd * vd)
 
 def partially_apply ((a, b, c, d): linear_fun) (op: node2) (l_or_r: side) (s: f32) : linear_fun =
   -- l_or_r is the sidedness of the s label
@@ -38,7 +41,28 @@ def partially_apply ((a, b, c, d): linear_fun) (op: node2) (l_or_r: side) (s: f3
      case #R -> (a / s, b, c / s, d))
   case _ -> assert false (0f32, 0f32, 0f32, 0f32)
 
+def partially_apply' ((a, b, c, d): linear_fun) (op: node2) (l_or_r: side) (s: f32) : linear_fun =
+  -- l_or_r is the sidedness of the s label
+  match op
+  case #plus -> (a + c*s, s*d + b, c, d)
+  case #mul -> (a * s, b*s, c, d)
+  case #sub ->
+    (match l_or_r
+     case #L -> (c*s-a, d*s-b, c, d)
+     case #R -> (a-c*s, b - d * s, c, d))
+  case #div ->
+    (match l_or_r
+     case #L -> (c*s, s*d, a, b)
+     case #R -> (a , b, c * s, d * s))
+  case _ -> assert false (0f32, 0f32, 0f32, 0f32)
+
 -- Full call would be: compose (partially_apply v_lin_fun ...) p_lin_fun
+
+-- partially_apply (1, 0, 0, 1) #div #R 0.1f2 => (10.0, 0, 0, 1)
+-- -- |> compose (1, 0, 0, 1) => (10.0, 0, 0, 1)
+
+-- partially_apply (10.0, 0, 0, 1) #sub #L 1.0 => (-10.0, 10.0, -0.0, 1.0)
+-- -- |> compose (1.0, 0, 0, 1.) => (-10, 10, -0.0, 1.0)
 
 def eval2 (n: node2) (l: f32) (r: f32) : f32 =
   match n
@@ -260,15 +284,15 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
                         case 1 ->
                           if arg arg_arr p == 1
                           then -- Compress
-                               let (a', b', c', d') =
-                                 partially_apply (a, b, c, d) nodes[p] (side_to_sib s) label_arr[2 * p + side_to_i64 (side_to_sib s)]
-                                 |> compose linfun_arr[p]
-                               in v_rec with a = a'
-                                        with b = b'
-                                        with c = c'
-                                        with d = d'
-                                        with parent = parents_arr[p]
-                                        with side = side_arr[p]
+                            let (a', b', c', d') =
+                              partially_apply' (a, b, c, d) nodes[p] (side_to_sib s) label_arr[2 * p + side_to_i64 (side_to_sib s)]
+                              |> compose linfun_arr[p]     
+                            in v_rec with a = a'
+                                    with b = b'
+                                    with c = c'
+                                    with d = d'
+                                    with parent = parents_arr[p]
+                                    with side = side_arr[p]
                           else v_rec
                         case _ -> v_rec
                    else v_rec)
