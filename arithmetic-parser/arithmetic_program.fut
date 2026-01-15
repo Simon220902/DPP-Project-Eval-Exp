@@ -395,7 +395,16 @@ def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_n
       hist (+) 0 m II1 scaled_digits
     in map (\n -> #some (#num n)) nums
   -- End of flattened version
-  in scatter ready_nodes (num_nodes_original_indices :> [m]i64) new_nodes |> zip parents
+  let res = scatter ready_nodes (num_nodes_original_indices :> [m]i64) new_nodes |> zip parents
+  let is_operator (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal ti _ -> ti == 3 || ti == 4 || ti == 5 || ti == 6 || ti == 7
+    case #production _ -> false
+  let _ = 
+    let illegal_parent p = if is_operator p then -1 else 0
+    let tmp = scatter [true] (map illegal_parent parents) (map (const false) parents)
+    in assert tmp[0] false
+  in res
 
 
 
