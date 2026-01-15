@@ -263,7 +263,7 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
   -- Initialisation step
   let linfun_arr = 
     let res = replicate n (1f64, 0f64, 0f64, 1f64)
-    let non_op_parent = reduce (||) false (map (\p -> if p >= 0 then is_operator (nodes[p]) else true) parents) in
+    let non_op_parent = reduce (||) false (map (\p -> if p >= 0 then ! (is_operator (nodes[p])) else false) parents) in
     let illegal_arg = reduce (||) false (map2 (\n arg_n -> match n case #num _ -> arg_n != 0 case _ -> arg_n < 0 || arg_n > 2) nodes (map (\i -> arg_arr[2 * i + 0] + arg_arr[2 * i + 1]) (indices nodes))) in
     if non_op_parent then assert false res
     else if illegal_arg then assert false res
