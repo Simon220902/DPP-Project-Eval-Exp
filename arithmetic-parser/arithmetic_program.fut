@@ -43,14 +43,6 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
     match tree[node_idx].1
     case #terminal ti _ -> ti == 4 || ti == 5 || ti == 6 || ti == 7
     case #production _ -> false
-  let is_num (node_idx: i64): bool =
-    match tree[node_idx].1
-    case #terminal ti _ -> !(ti == 4 || ti == 5 || ti == 6 || ti == 7)
-    case #production _ -> false
-  let is_prod (node_idx: i64): bool =
-    match tree[node_idx].1
-    case #terminal _ _ -> false
-    case #production _ -> true
   -- Resolve conflicts: operators win over non-operators when parents match
   let resolve_conflict (a: change) (b: change): change =
     let (a_idx, a_p, _) = a
@@ -84,9 +76,21 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let illegal_parent v p = is_num p && !(is_prod v) && (v != p)
+  let is_num (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal ti _ -> !(ti == 4 || ti == 5 || ti == 6 || ti == 7)
+    case #production _ -> false
+  let is_prod (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal _ _ -> false
+    case #production _ -> true
+  let is_paren (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal ti _ -> ti == 2 || ti == 3
+    case #production _ -> false
+  let illegal_parent v p = is_num p && !(is_prod v) && !(is_paren v)
   let exists_illegal_parent = reduce (||) false (map2 illegal_parent (indices parents') parents')
-    in if exists_illegal_parent then zip parents' nodes else assert false (zip parents' nodes) -- (zip parents' nodes)
+  in if exists_illegal_parent then zip parents' nodes else  assert false (zip parents' nodes) --(zip parents' nodes)
 
 
 def makeAST (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
@@ -137,14 +141,6 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
     match tree[node_idx].1
     case #terminal ti _ -> ti == 3 || ti == 4 || ti == 5 || ti == 6
     case #production _ -> false
-  let is_num (node_idx: i64): bool =
-    match tree[node_idx].1
-    case #terminal ti _ -> !(ti == 3 || ti == 4 || ti == 5 || ti == 6)
-    case #production _ -> false
-  let is_prod (node_idx: i64): bool =
-    match tree[node_idx].1
-    case #terminal _ _ -> false
-    case #production _ -> true
   -- Resolve conflicts: operators win over non-operators when parents match
   let resolve_conflict (a: change) (b: change): change =
     let (a_idx, a_p, _) = a
@@ -177,9 +173,21 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let illegal_parent v p = is_num p && !(is_prod v) && (v != p)
+  let is_num (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal ti _ -> !(ti == 3 || ti == 4 || ti == 5 || ti == 6)
+    case #production _ -> false
+  let is_prod (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal _ _ -> false
+    case #production _ -> true
+  let is_paren (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal ti _ -> ti == 1 || ti == 2
+    case #production _ -> false
+  let illegal_parent v p = is_num p && !(is_prod v) && !(is_paren v)
   let exists_illegal_parent = reduce (||) false (map2 illegal_parent (indices parents') parents')
-    in if exists_illegal_parent then zip parents' nodes else assert false (zip parents' nodes) -- (zip parents' nodes)
+  in if exists_illegal_parent then zip parents' nodes else  assert false (zip parents' nodes) --(zip parents' nodes)
 
 def makeAST2 (tree: [](i64, Arithmetic2.node)) : [](i64, Arithmetic2.node) =
   let tree =
