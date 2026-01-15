@@ -43,6 +43,10 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
     match tree[node_idx].1
     case #terminal ti _ -> ti == 4 || ti == 5 || ti == 6 || ti == 7
     case #production _ -> false
+  let is_num (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal ti _ -> !(ti == 4 || ti == 5 || ti == 6 || ti == 7)
+    case #production _ -> false
   -- Resolve conflicts: operators win over non-operators when parents match
   let resolve_conflict (a: change) (b: change): change =
     let (a_idx, a_p, _) = a
@@ -76,7 +80,7 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let illegal_parent p = if is_operator p then -1 else 0
+  let illegal_parent p = if !(is_num p) then -1 else 0
   let tmp = scatter [true] (map illegal_parent parents') (map (const false) parents')
     in if tmp[0] then zip parents' nodes else assert false (zip parents' nodes)
 
@@ -129,6 +133,10 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
     match tree[node_idx].1
     case #terminal ti _ -> ti == 3 || ti == 4 || ti == 5 || ti == 6
     case #production _ -> false
+  let is_num (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal ti _ -> !(ti == 4 || ti == 5 || ti == 6 || ti == 7)
+    case #production _ -> false
   -- Resolve conflicts: operators win over non-operators when parents match
   let resolve_conflict (a: change) (b: change): change =
     let (a_idx, a_p, _) = a
@@ -161,7 +169,7 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let illegal_parent p = if is_operator p then -1 else 0
+  let illegal_parent p = if !(is_num p) then -1 else 0
   let tmp = scatter [true] (map illegal_parent parents') (map (const false) parents')
   in if tmp[0] then zip parents' nodes else assert false zip parents' nodes
 
