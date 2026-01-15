@@ -1,17 +1,23 @@
 import "lib/github.com/diku-dk/containers/opt"
+
 module Arithmetic = {
   import "arithmetic"
-  let parse = parse
+  def parse = parse
   type node = parser.node u8 u8
 }
+
 module Arithmetic2 = {
   import "arithmetic2"
-  let parse = parse
+  def parse = parse
   type node = parser.node u8 u8
 }
 
 --            (v, p(v), p(p(v)))
 type change = (i64, i64, i64)
+
+type terminal_encoding = {num: u8, var: u8, open_par: u8, close_par: u8, mul: u8, plus: u8, sub: u8, div: u8, ignore: u8}
+def terminal_encoding_1 = {num = 0u8, var = 1u8, open_par = 2u8, close_par = 3u8, mul = 4u8, plus = 5u8, sub = 6u8, div = 7u8, ignore = 7u8}
+def terminal_encoding_2 = {num = 0u8, open_par = 1u8, close_par = 2u8, mul = 3u8, plus = 4u8, sub = 5u8, div = 6u8, ignore = 7u8, var = 8u8}
 
 -- Given a node id, figure out if we could exchange parent pointers
 def makeChange ((tree: [](i64, Arithmetic.node))) (v_idx: i64) : opt change =
@@ -24,7 +30,7 @@ def makeChange ((tree: [](i64, Arithmetic.node))) (v_idx: i64) : opt change =
           case #production _ -> #some (v_idx, p_idx, pp_idx)
           case #terminal _ _ -> #none
 
-def continue [n] (changes: [n]change) : bool = 
+def continue [n] (changes: [n]change) : bool =
   let tmp = scatter [false] (map (\c -> if c == (-1, -1, -1) then -1 else 0) changes) (replicate n true)
   in tmp[0]
 
@@ -35,11 +41,11 @@ def getChanges ((tree: [](i64, Arithmetic.node))) : []change =
 
 -- Given a set of changes, apply them to the tree, resolving any conflicts
 -- (parent_indices, nodes)
-def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) : [n](i64, Arithmetic.node) =
+def applyChanges [n] [m] ((mul, plus, sub, div): (u8, u8, u8, u8)) (tree: [n](i64, Arithmetic.node)) (changes: [m]change) : [n](i64, Arithmetic.node) =
   -- Helper to check if a node is an operator
   let is_operator (node_idx: i64): bool =
     match tree[node_idx].1
-    case #terminal ti _ -> ti == 4 || ti == 5 || ti == 6 || ti == 7
+    case #terminal ti _ -> ti == mul || ti == plus || ti == sub || ti == div
     case #production _ -> false
   -- Resolve conflicts: operators win over non-operators when parents match
   let resolve_conflict (a: change) (b: change): change =
@@ -66,7 +72,7 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
            if pi == ppi
            then [(pi, i), (i, i)]
            else if i == -1
-           then [(i,i), (i,i)]
+           then [(i, i), (i, i)]
            else [(pi, i), (i, ppi)])
         changes'
     |> flatten
@@ -76,22 +82,23 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
   let parents' = scatter (copy parents) is vs
   in zip parents' nodes
 
-
-def makeAST (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
+def makeAST_base (term_en: terminal_encoding) (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
+  -- Map parenthesis to productions
   let tree =
     map (\(pi, n) ->
            match n
            case #production _ -> (pi, n)
            case #terminal ni _ ->
-             if ni == 2 || ni == 3
+             if ni == term_en.open_par || ni == term_en.close_par
              then (pi, #production 0)
              else (pi, n))
         tree
+  -- Get initial changes
   let changes = getChanges tree
   let keep_going = continue changes
   let (_, tree, _) =
     loop (changes, tree, keep_going) while keep_going do
-      let tree' = applyChanges tree changes
+      let tree' = applyChanges (term_en.mul, term_en.plus, term_en.sub, term_en.div) tree changes
       let changes' = getChanges tree'
       let keep_going' = continue changes'
       in (changes', tree', keep_going')
@@ -107,99 +114,8 @@ def makeAST (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
             in (index_map[pi], node))
          terminal_indices
 
-
-
--- For arithmetic2.fut
--- T "num": 0
--- TLit "(": 1
--- TLit ")": 2
--- TLit "*": 3
--- TLit "+": 4
--- TLit "-": 5
--- TLit "/": 6
--- T "ignore": 7
-
-def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change) : [n](i64, Arithmetic2.node) =
-  -- Helper to check if a node is an operator
-  let is_operator (node_idx: i64): bool =
-    match tree[node_idx].1
-    case #terminal ti _ -> ti == 3 || ti == 4 || ti == 5 || ti == 6
-    case #production _ -> false
-  -- Resolve conflicts: operators win over non-operators when parents match
-  let resolve_conflict (a: change) (b: change): change =
-    let (a_idx, a_p, _) = a
-    let (b_idx, b_p, _) = b
-    in if a_idx == -1
-       then b
-       else if b_idx == -1
-       then a
-       else if a_p == b_p
-       then -- Parents match: operator wins
-            if is_operator a_idx then a else b
-       else a
-  -- Parents differ: keep first
-
-  -- Find the changes that should be applied. We use (-1, -1, -1) as neutral/nil element
-  let ne = (-1, -1, -1)
-  let (_, pis, _) = unzip3 changes
-  let dest = replicate n ne
-  let changes' = reduce_by_index dest resolve_conflict ne pis changes
-  let changes' = filter (\(v, _, _) -> v != -1) changes'
-  -- if pi == ppi then pi is a root. In this case, both i and pi should have i as parent
-  let (is, vs) =
-    map (\(i, pi, ppi) ->
-           if pi == ppi
-           then [(pi, i), (i, i)]
-           else [(pi, i), (i, ppi)])
-        changes'
-    |> flatten
-    |> unzip
-  -- Scatter into the tree
-  let (parents, nodes) = unzip tree
-  let parents' = scatter (copy parents) is vs
-  in zip parents' nodes
-
-def makeAST2 (tree: [](i64, Arithmetic2.node)) : [](i64, Arithmetic2.node) =
-  let tree =
-    map (\(pi, n) ->
-           match n
-           case #production _ -> (pi, n)
-           case #terminal ni _ ->
-             if ni == 1 || ni == 2
-             then (pi, #production 0)
-             else (pi, n))
-        tree
-  -- Terminal Encoding: 
-  -- T "num": 0
-  -- TLit "(": 1
-  -- TLit ")": 2
-  -- TLit "*": 3
-  -- TLit "+": 4
-  -- TLit "-": 5
-  -- TLit "/": 6
-  -- T "ignore": 7
-  let changes = getChanges tree
-  let keep_going = continue changes
-  let (_, tree, _) =
-    loop (changes, tree, keep_going) while keep_going do
-      let tree' = applyChanges2 tree changes
-      let changes' = getChanges tree'
-      let keep_going' = continue changes'
-      in (changes', tree', keep_going')
-  let terminal_indices =
-    filter (\i ->
-              match (tree[i]).1
-              case #production _ -> false
-              case #terminal _ _ -> true)
-           (indices tree)
-  let index_map = scatter (replicate (length tree) (-1)) terminal_indices (indices terminal_indices)
-  in map (\i ->
-            let (pi, node) = tree[i]
-            in (index_map[pi], node))
-         terminal_indices
-
-
-
+def makeAST = makeAST_base terminal_encoding_1
+def makeAST2 = makeAST_base terminal_encoding_2
 
 -- Making "actual" AST instead of the CST with all production nodes removeds
 -- Beginning of flattening helpers (from the handed out util.fut from Weekly Assignment 2)
@@ -267,7 +183,6 @@ type ast_node = #plus | #sub | #mul | #div | #num i32 | #var (i64, i64)
 
 type ast_node2 = #plus | #sub | #mul | #div | #num f64
 
-
 -- from slides "L6-advanced-techniques.pdf"
 
 -- | #var (i64, i64) -- I think exclude var for now?
@@ -295,25 +210,30 @@ def exscan f ne xs =
 
 -- assumes: tree has no element (_, #production _)
 def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_node) =
+  let (num, plus, sub, mul, div, var) = let e = terminal_encoding_1 in (e.num, e.plus, e.sub, e.mul, e.div, e.var)
   let (parents, concrete_nodes) = unzip tree
   let ready_nodes =
     map (\n ->
            match n
            case #production _ -> #none
-           -- sensitive to alpacc's terminal encoding
-           case #terminal 5 _ -> #some (#plus)
-           case #terminal 6 _ -> #some (#sub)
-           case #terminal 4 _ -> #some (#mul)
-           case #terminal 7 _ -> #some (#div)
-           case #terminal 1 is -> #some (#var is)
-           -- The last case here should only be #num
-           case #terminal _ _ -> #none)
+           case #terminal t is ->
+             if t == plus
+             then #some (#plus)
+             else if t == sub
+             then #some (#sub)
+             else if t == mul
+             then #some (#mul)
+             else if t == div
+             then #some (#div)
+             else if t == var
+             then #some (#var is)
+             else #none)
         concrete_nodes
   let (num_nodes_original_indices, num_nodes_info) =
     zip (indices concrete_nodes) concrete_nodes
     |> filter (\(_, n) ->
                  match n
-                 case #terminal 0 _ -> true
+                 case #terminal t _ -> t == num
                  case _ -> false)
     |> map (\(i, n) ->
               match n
@@ -387,58 +307,29 @@ def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_n
   -- End of flattened version
   in scatter ready_nodes (num_nodes_original_indices :> [m]i64) new_nodes |> zip parents
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
--- For Arithmetic2
--- T "num": 0
--- TLit "(": 1
--- TLit ")": 2
--- TLit "*": 3
--- TLit "+": 4
--- TLit "-": 5
--- TLit "/": 6
--- T "ignore": 7
-
 def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast_node2) =
+  let (num, plus, sub, mul, div) = let e = terminal_encoding_2 in (e.num, e.plus, e.sub, e.mul, e.div)
   let (parents, concrete_nodes) = unzip tree
   let ready_nodes =
     map (\n ->
            match n
            case #production _ -> #none
-           -- sensitive to alpacc's terminal encoding
-           case #terminal 4 _ -> #some (#plus)
-           case #terminal 5 _ -> #some (#sub)
-           case #terminal 3 _ -> #some (#mul)
-           case #terminal 6 _ -> #some (#div)
-
-           -- The last case here should only be #num
-           case #terminal _ _ -> #none)
+           case #terminal t _ ->
+             if t == plus
+             then #some (#plus)
+             else if t == sub
+             then #some (#sub)
+             else if t == mul
+             then #some (#mul)
+             else if t == div
+             then #some (#div)
+             else #none)
         concrete_nodes
   let (num_nodes_original_indices, num_nodes_info) =
     zip (indices concrete_nodes) concrete_nodes
     |> filter (\(_, n) ->
                  match n
-                 case #terminal 0 _ -> true
+                 case #terminal t _ -> t == num
                  case _ -> false)
     |> map (\(i, n) ->
               match n
@@ -497,7 +388,8 @@ def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast
     let digits =
       -- clean map in map
       strings
-      |> map (\i -> let c = s[i] in if is_digit c then dtoi c else if c == '-' then (-1) else 0) -- The last 0 is if it is '.' -- if c == '.' then 0 else i32.highest)
+      |> map (\i -> let c = s[i] in if is_digit c then dtoi c else if c == '-' then (-1) else 0)
+    -- The last 0 is if it is '.' -- if c == '.' then 0 else i32.highest)
     let digits_start_indices = exscan (+) 0 length_of_strings
     -- We can make the following "cheats" to make it easier to flatten.
     -- - map each with either its corresponding index in the list or i64.highest
@@ -505,22 +397,22 @@ def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast
     -- - we map it, if it is i64.highest we replace it with the length of the corresponding.
     let dot_indices =
       let is = map2 (\stridx i -> if s[stridx] == '.' then i else i64.highest) strings iotas
-      in  map2 (\len i -> if i == i64.highest then len else i) (length_of_strings :> [m]i64) (hist i64.min i64.highest m II1 is)
+      in map2 (\len i -> if i == i64.highest then len else i) (length_of_strings :> [m]i64) (hist i64.min i64.highest m II1 is)
     let scaled_digits =
       -- scalar variant to outer map (slide 81)
       map2 (\sgmind i ->
-            let sign =
-              if digits[digits_start_indices[sgmind]] == (-1)
-              then if i == 0 then 0 else -1
-              else 1
-            let digit = digits[digits_start_indices[sgmind] + i]
-            let power =
-              if digits[digits_start_indices[sgmind]] == (-1) && i == 0
-              then 0
-              else dot_indices[sgmind] - i + (if i < dot_indices[sgmind] then - 1 else 0)
-            in (f64.i32 sign) * (f64.i32 digit) * 10.0 ** (f64.i64 power))
-            II1
-            iotas
+              let sign =
+                if digits[digits_start_indices[sgmind]] == (-1)
+                then if i == 0 then 0 else -1
+                else 1
+              let digit = digits[digits_start_indices[sgmind] + i]
+              let power =
+                if digits[digits_start_indices[sgmind]] == (-1) && i == 0
+                then 0
+                else dot_indices[sgmind] - i + (if i < dot_indices[sgmind] then -1 else 0)
+              in (f64.i32 sign) * (f64.i32 digit) * 10.0 ** (f64.i64 power))
+           II1
+           iotas
     let nums =
       -- reduce inside map, but "cheating" via. histogram (slide 77) (don't know if it is the most efficient?)
       hist (+) 0 m II1 scaled_digits
@@ -528,12 +420,12 @@ def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast
   -- End of flattened version
   in scatter ready_nodes (num_nodes_original_indices :> [m]i64) new_nodes |> zip parents
 
-
 -- Entry points
 
 entry get_ast s =
   match Arithmetic.parse s :> opt ([](i64, Arithmetic.node))
-  case #some a -> makeAST a -- makeAST2 a
+  case #some a -> makeAST a
+  -- makeAST2 a
   case #none -> assert false []
 
 entry get_ast2 s =
