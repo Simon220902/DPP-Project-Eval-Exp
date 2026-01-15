@@ -310,16 +310,16 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
       let final_root' =
         let tmp = scatter [-1] (tabulate n (\v -> i64.bool (parents_arr'[v] == -2 && arg arg_arr' v == 0) - 1)) (indices nodes)
         in tmp[0]
-      let is_operator (node_idx: i64) (node) (arg : u8) : bool =
+      let is_operator (node_idx: i64) (node) i (s) : bool =
         match nodes[node_idx]
         case #num _ -> false
         case _ -> 
           match node
-          case #num _ -> arg == 0
+          case #num _ -> arg_arr'[2 * i + side_to_i64 (side_to_sib s)] == 0
           case _ -> true
       let _ = 
-        let illegal_parent p n a = if is_operator p n a then -1 else 0
-        let tmp = scatter [true] (map3 illegal_parent parents_arr' nodes arg_arr) (map (const false) parents_arr')
+        let illegal_parent p n i s = if is_operator p n i s then -1 else 0
+        let tmp = scatter [true] (map4 illegal_parent parents_arr' nodes (indices nodes) side_arr') (map (const false) parents_arr')
         in assert tmp[0] false
       in (arg_arr', parents_arr', side_arr', val_arr', linfun_arr', label_arr', final_root')
   -- Animation trace
