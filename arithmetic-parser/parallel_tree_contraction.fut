@@ -329,7 +329,7 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
       let final_root' =
         let tmp = scatter [-1] (tabulate n (\v -> i64.bool (parents_arr'[v] == -2 && arg arg_arr' v == 0) - 1)) (indices nodes)
         in tmp[0]
-      let tmp = scatter [true] (map4 legal_vertex parents_arr' (map (\p -> nodes[p]) parents_arr') nodes (map (\i -> arg_arr'[2 * i + 0] + arg_arr'[2 * i + 1]) (indices nodes))) (map (const false) parents_arr')
+      let tmp = scatter [true] (map3 (legal_vertex nodes) parents_arr' nodes (map (\i -> arg_arr'[2 * i + 0] + arg_arr'[2 * i + 1]) (indices nodes))) (map (const false) parents_arr')
       in
       if tmp[0] 
       then (arg_arr', parents_arr', side_arr', val_arr', linfun_arr', label_arr', final_root')
