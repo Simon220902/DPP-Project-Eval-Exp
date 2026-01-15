@@ -1,12 +1,20 @@
 import "lib/github.com/diku-dk/containers/opt"
--- import "arithmetic2"
-import "arithmetic"
+module Arithmetic = {
+  import "arithmetic"
+  let parse = parse
+  type node = parser.node u8 u8
+}
+module Arithmetic2 = {
+  import "arithmetic2"
+  let parse = parse
+  type node = parser.node u8 u8
+}
 
 --            (v, p(v), p(p(v)))
 type change = (i64, i64, i64)
 
 -- Given a node id, figure out if we could exchange parent pointers
-def makeChange ((tree: [](i64, parser.node u8 u8))) (v_idx: i64) : opt change =
+def makeChange ((tree: [](i64, Arithmetic.node))) (v_idx: i64) : opt change =
   let (p_idx, rule) = tree[v_idx]
   in match rule
      case #production _ -> #none
@@ -16,15 +24,18 @@ def makeChange ((tree: [](i64, parser.node u8 u8))) (v_idx: i64) : opt change =
           case #production _ -> #some (v_idx, p_idx, pp_idx)
           case #terminal _ _ -> #none
 
+def continue [n] (changes: [n]change) : bool = 
+  let tmp = scatter [false] (map (\c -> if c == (-1, -1, -1) then -1 else 0) changes) (replicate n true)
+  in tmp[0]
+
 -- Get all potential changes
-def getChanges ((tree: [](i64, parser.node u8 u8))) : []change =
+def getChanges ((tree: [](i64, Arithmetic.node))) : []change =
   map (makeChange tree) (indices tree)
   |> map (from_opt (-1, -1, -1))
-  |> filter (!= (-1, -1, -1))
 
 -- Given a set of changes, apply them to the tree, resolving any conflicts
 -- (parent_indices, nodes)
-def applyChanges [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change) : [n](i64, parser.node u8 u8) =
+def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) : [n](i64, Arithmetic.node) =
   -- Helper to check if a node is an operator
   let is_operator (node_idx: i64): bool =
     match tree[node_idx].1
@@ -49,12 +60,13 @@ def applyChanges [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change
   let (_, pis, _) = unzip3 changes
   let dest = replicate n ne
   let changes' = reduce_by_index dest resolve_conflict ne pis changes
-  let changes' = filter (\(v, _, _) -> v != -1) changes'
   -- if pi == ppi then pi is a root. In this case, both i and pi should have i as parent
   let (is, vs) =
     map (\(i, pi, ppi) ->
            if pi == ppi
            then [(pi, i), (i, i)]
+           else if i == -1
+           then [(i,i), (i,i)]
            else [(pi, i), (i, ppi)])
         changes'
     |> flatten
@@ -65,7 +77,7 @@ def applyChanges [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change
   in zip parents' nodes
 
 
-def makeAST (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
+def makeAST (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
   let tree =
     map (\(pi, n) ->
            match n
@@ -76,11 +88,13 @@ def makeAST (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
              else (pi, n))
         tree
   let changes = getChanges tree
-  let (_, tree) =
-    loop (changes, tree) while length changes != 0 do
+  let keep_going = continue changes
+  let (_, tree, _) =
+    loop (changes, tree, keep_going) while keep_going do
       let tree' = applyChanges tree changes
       let changes' = getChanges tree'
-      in (changes', tree')
+      let keep_going' = continue changes'
+      in (changes', tree', keep_going')
   let terminal_indices =
     filter (\i ->
               match (tree[i]).1
@@ -105,7 +119,7 @@ def makeAST (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
 -- TLit "/": 6
 -- T "ignore": 7
 
-def applyChanges2 [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]change) : [n](i64, parser.node u8 u8) =
+def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change) : [n](i64, Arithmetic2.node) =
   -- Helper to check if a node is an operator
   let is_operator (node_idx: i64): bool =
     match tree[node_idx].1
@@ -145,7 +159,7 @@ def applyChanges2 [n] [m] (tree: [n](i64, parser.node u8 u8)) (changes: [m]chang
   let parents' = scatter (copy parents) is vs
   in zip parents' nodes
 
-def makeAST2 (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
+def makeAST2 (tree: [](i64, Arithmetic2.node)) : [](i64, Arithmetic2.node) =
   let tree =
     map (\(pi, n) ->
            match n
@@ -155,12 +169,23 @@ def makeAST2 (tree: [](i64, parser.node u8 u8)) : [](i64, parser.node u8 u8) =
              then (pi, #production 0)
              else (pi, n))
         tree
+  -- Terminal Encoding: 
+  -- T "num": 0
+  -- TLit "(": 1
+  -- TLit ")": 2
+  -- TLit "*": 3
+  -- TLit "+": 4
+  -- TLit "-": 5
+  -- TLit "/": 6
+  -- T "ignore": 7
   let changes = getChanges tree
-  let (_, tree) =
-    loop (changes, tree) while length changes != 0 do
-      let tree' = applyChanges tree changes
+  let keep_going = continue changes
+  let (_, tree, _) =
+    loop (changes, tree, keep_going) while keep_going do
+      let tree' = applyChanges2 tree changes
       let changes' = getChanges tree'
-      in (changes', tree')
+      let keep_going' = continue changes'
+      in (changes', tree', keep_going')
   let terminal_indices =
     filter (\i ->
               match (tree[i]).1
@@ -240,7 +265,7 @@ def sgmScan 't [n]
 -- #var (i64, i64) is due to Futhark not letting me put #var []u8, this is probably what we would want in the end, but this must suffice for now! (or we should have some vtable thing?)
 type ast_node = #plus | #sub | #mul | #div | #num i32 | #var (i64, i64)
 
-type ast_node2 = #plus | #sub | #mul | #div | #num f32
+type ast_node2 = #plus | #sub | #mul | #div | #num f64
 
 
 -- from slides "L6-advanced-techniques.pdf"
@@ -269,7 +294,7 @@ def exscan f ne xs =
 -- end of stuff from slides
 
 -- assumes: tree has no element (_, #production _)
-def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast_node) =
+def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_node) =
   let (parents, concrete_nodes) = unzip tree
   let ready_nodes =
     map (\n ->
@@ -394,7 +419,7 @@ def makeActualAST (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast
 -- TLit "/": 6
 -- T "ignore": 7
 
-def makeActualAST2 (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt ast_node2) =
+def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast_node2) =
   let (parents, concrete_nodes) = unzip tree
   let ready_nodes =
     map (\n ->
@@ -448,7 +473,7 @@ def makeActualAST2 (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt as
   --                     if digit_arr[0] == (-1) && i == 0
   --                     then 0
   --                     else dot_idx - i + (if i < dot_idx then - 1 else 0)
-  --                   in (f32.i32 sign) * (f32.i32 d) * 10.0 ** (f32.i64 power)
+  --                   in (f64.i32 sign) * (f64.i32 d) * 10.0 ** (f64.i64 power)
   --               ) siota digit_arr
   --             ) iotas digits dot_indices
   --   let nums = map (reduce (+) 0) scaled_digits
@@ -493,7 +518,7 @@ def makeActualAST2 (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt as
               if digits[digits_start_indices[sgmind]] == (-1) && i == 0
               then 0
               else dot_indices[sgmind] - i + (if i < dot_indices[sgmind] then - 1 else 0)
-            in (f32.i32 sign) * (f32.i32 digit) * 10.0 ** (f32.i64 power))
+            in (f64.i32 sign) * (f64.i32 digit) * 10.0 ** (f64.i64 power))
             II1
             iotas
     let nums =
@@ -507,9 +532,14 @@ def makeActualAST2 (s: []u8) (tree: [](i64, parser.node u8 u8)) : [](i64, opt as
 -- Entry points
 
 entry get_ast s =
-  match parse s
+  match Arithmetic.parse s :> opt ([](i64, Arithmetic.node))
   case #some a -> makeAST a -- makeAST2 a
-  case #none -> []
+  case #none -> assert false []
+
+entry get_ast2 s =
+  match Arithmetic2.parse s :> opt ([](i64, Arithmetic2.node))
+  case #some a -> makeAST2 a
+  case #none -> assert false []
 
 entry parse_to_primitive s =
   get_ast s

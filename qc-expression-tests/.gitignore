@@ -1,2 +1,5 @@
 parallel_tree_contraction
+parallel_tree_contraction.c
 /dist-newstyle/*
+expr2_dataset.txt
+expr_dataset.txt
