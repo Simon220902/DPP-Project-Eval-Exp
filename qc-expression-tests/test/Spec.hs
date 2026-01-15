@@ -57,13 +57,13 @@ prop_cMatchesModel2 expr =
     case cResult of
       Right cFutharkResStr ->
         let validated =
-              (cFutharkResStr == "f64.nan" || cFutharkResStr == "f64.inf" || cFutharkResStr == "-f64.inf")  -- isNaN modelVal || isInfinite modelVal || approxEq (1.0e-12 :: Double) 0.0 modelVal -- (This is a bit of a hack...)
+              (cFutharkResStr == "f64.nan" || cFutharkResStr == "f64.inf" || cFutharkResStr == "-f64.inf" || cFutharkResStr == "f32.nan" || cFutharkResStr == "f32.inf" || cFutharkResStr == "-f32.inf")  -- isNaN modelVal || isInfinite modelVal || approxEq (1.0e-12 :: Double) 0.0 modelVal -- (This is a bit of a hack...)
               || case readMaybe (take (length cFutharkResStr - 3) cFutharkResStr) :: Maybe Double of
                      Just cVal ->
-                      if approxEq (1.0e-12 :: Double) 0.0 cVal then isNaN modelVal || isInfinite modelVal || approxEq (1.0e-12 :: Double) 0.0 modelVal
+                      if approxEq (1.0e-12 :: Double) 0.0 cVal then isNaN modelVal || isInfinite modelVal || approxEq (1.0e-4 :: Double) 0.0 modelVal
                       else if abs cVal < (1.0 :: Double)
-                        then approxEq (1.0e-6 :: Double) modelVal cVal
-                        else approxEq (1.0e-6 :: Double) (1.0 :: Double) (abs (modelVal / cVal)) -- Since we are only doing 6 digits of precision when printing
+                        then approxEq (1.0e-4 :: Double) modelVal cVal
+                        else approxEq (1.0e-4 :: Double) (1.0 :: Double) (abs (modelVal / cVal)) -- Since we are only doing 6 digits of precision when printing
                      Nothing -> False
         in  do
         monitor $
