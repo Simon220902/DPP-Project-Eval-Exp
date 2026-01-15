@@ -76,11 +76,9 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let _ = 
-    let illegal_parent p = if is_operator p then -1 else 0
-    let tmp = scatter [true] (map illegal_parent parents') (map (const false) parents')
-    in assert tmp[0] false
-  in zip parents' nodes
+  let illegal_parent p = if is_operator p then -1 else 0
+  let tmp = scatter [true] (map illegal_parent parents') (map (const false) parents')
+    in if tmp[0] then zip parents' nodes else assert false (zip parents' nodes)
 
 
 def makeAST (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
@@ -163,11 +161,9 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let _ = 
-    let illegal_parent p = if is_operator p then -1 else 0
-    let tmp = scatter [true] (map illegal_parent parents') (map (const false) parents')
-    in assert tmp[0] false
-  in zip parents' nodes
+  let illegal_parent p = if is_operator p then -1 else 0
+  let tmp = scatter [true] (map illegal_parent parents') (map (const false) parents')
+  in if tmp[0] then zip parents' nodes else assert false zip parents' nodes
 
 def makeAST2 (tree: [](i64, Arithmetic2.node)) : [](i64, Arithmetic2.node) =
   let tree =
@@ -400,11 +396,10 @@ def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_n
     match tree[node_idx].1
     case #terminal ti _ -> ti == 3 || ti == 4 || ti == 5 || ti == 6 || ti == 7
     case #production _ -> false
-  let _ = 
-    let illegal_parent p = if is_operator p then -1 else 0
-    let tmp = scatter [true] (map illegal_parent parents) (map (const false) parents)
-    in assert tmp[0] false
-  in res
+  let illegal_parent p = if is_operator p then -1 else 0
+  let tmp = scatter [true] (map illegal_parent parents) (map (const false) parents)
+  in 
+    if tmp[0] then res else assert false res
 
 
 

@@ -238,8 +238,8 @@ let is_operator (node : node2) =
   case #num _ -> false
   case _ -> true
 
-let legal_vertex (p : i64) (p_n : node2) (n : node2) (arg : u8) : i64 = 
-  let legal_parent = if p >= 0 then is_operator p_n else true
+let legal_vertex (nodes : []node2) (p : i64) (n : node2) (arg : u8) : i64 = 
+  let legal_parent = if p >= 0 then is_operator (nodes[p]) else true
   let legal_arg = 
     match n 
     case #num _ -> arg == 0
@@ -278,7 +278,7 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
   -- Contraction
   let final_root: i64 = -1
   let (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root) =
-    let tmp = scatter [true] (map4 legal_vertex parents (map (\p -> nodes[p]) parents) nodes (map (\i -> arg_arr'[2 * i + 0] + arg_arr'[2 * i + 1]) (indices nodes))) (map (const false) parents)
+    let tmp = scatter [true] (map3 (legal_vertex nodes) parents nodes (map (\i -> arg_arr'[2 * i + 0] + arg_arr'[2 * i + 1]) (indices nodes))) (map (const false) parents)
     in
     if tmp[0] 
     then
