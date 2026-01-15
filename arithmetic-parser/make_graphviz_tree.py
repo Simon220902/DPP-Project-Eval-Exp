@@ -23,7 +23,11 @@ def make_node(t):
     fillcolor = "#dbeafe"
   else:
     label_value = f"'{maybe_terminal}'"
-    fillcolor = "#fde68a"
+    if maybe_terminal == '+' or maybe_terminal == '*' or maybe_terminal == '/' or maybe_terminal == '-':
+        fillcolor = "#a53d37"
+    else:
+      fillcolor = "#fde68a"
+
   return f'  N{idx} [label="{idx} : {label_value}", fillcolor="{fillcolor}"];'
 
 def make_edge(t):
