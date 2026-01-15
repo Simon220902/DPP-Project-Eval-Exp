@@ -78,7 +78,7 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
   let parents' = scatter (copy parents) is vs
   let is_num (node_idx: i64): bool =
     match tree[node_idx].1
-    case #terminal ti _ -> !(ti == 4 || ti == 5 || ti == 6 || ti == 7)
+    case #terminal ti _ -> ti == 0
     case #production _ -> false
   let is_prod (node_idx: i64): bool =
     match tree[node_idx].1
@@ -90,7 +90,7 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
     case #production _ -> false
   let illegal_parent v p = is_num p && !(is_prod v) && !(is_paren v)
   let exists_illegal_parent = reduce (||) false (map2 illegal_parent (indices parents') parents')
-  in if exists_illegal_parent then zip parents' nodes else  assert false (zip parents' nodes) --(zip parents' nodes)
+  in if exists_illegal_parent then zip parents' nodes else (zip parents' nodes) -- assert false (zip parents' nodes)
 
 
 def makeAST (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
@@ -175,7 +175,7 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
   let parents' = scatter (copy parents) is vs
   let is_num (node_idx: i64): bool =
     match tree[node_idx].1
-    case #terminal ti _ -> !(ti == 3 || ti == 4 || ti == 5 || ti == 6)
+    case #terminal ti _ -> ti == 0
     case #production _ -> false
   let is_prod (node_idx: i64): bool =
     match tree[node_idx].1
@@ -187,7 +187,7 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
     case #production _ -> false
   let illegal_parent v p = is_num p && !(is_prod v) && !(is_paren v)
   let exists_illegal_parent = reduce (||) false (map2 illegal_parent (indices parents') parents')
-  in if exists_illegal_parent then zip parents' nodes else  assert false (zip parents' nodes) --(zip parents' nodes)
+  in if exists_illegal_parent then zip parents' nodes else (zip parents' nodes) -- assert false (zip parents' nodes)
 
 def makeAST2 (tree: [](i64, Arithmetic2.node)) : [](i64, Arithmetic2.node) =
   let tree =
