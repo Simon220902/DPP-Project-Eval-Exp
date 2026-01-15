@@ -317,11 +317,12 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
           match node
           case #num _ -> arg_arr'[2 * i + side_to_i64 (side_to_sib s)] == 0
           case _ -> true
-      let _ = 
-        let illegal_parent p n i s = if is_operator p n i s then -1 else 0
-        let tmp = scatter [true] (map4 illegal_parent parents_arr' nodes (indices nodes) side_arr') (map (const false) parents_arr')
-        in assert tmp[0] false
-      in (arg_arr', parents_arr', side_arr', val_arr', linfun_arr', label_arr', final_root')
+      let illegal_parent p n i s = if is_operator p n i s then -1 else 0
+      let tmp = scatter [true] (map4 illegal_parent parents_arr' nodes (indices nodes) side_arr') (map (const false) parents_arr')
+      in
+      if tmp[0] 
+      then (arg_arr', parents_arr', side_arr', val_arr', linfun_arr', label_arr', final_root')
+      else assert false (arg_arr', parents_arr', side_arr', val_arr', linfun_arr', label_arr', final_root')
   -- Animation trace
   let _ = a_trace (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root)
   -- Final result
