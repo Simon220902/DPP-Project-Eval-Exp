@@ -24,5 +24,8 @@ generate_ast:
 evaluate_tree:
 	futhark bench --backend=c -e evaluate_tree benchmark.fut 
 
-bench:
+benchc:
 	futhark bench --backend=c benchmark.fut
+
+benchcuda:
+	futhark bench --backend=cuda benchmark.fut
