@@ -27,7 +27,7 @@ def makeChange ((tree: [](i64, Arithmetic.node))) (v_idx: i64) : opt change =
 def continue [n] (changes: [n]change) : bool = 
   -- let tmp = scatter [false] (map (\c -> if c == (-1, -1, -1) then -1 else 0) changes) (replicate n true)
   -- in tmp[0]
-  length changes == 0
+  length changes != 0
 
 -- Get all potential changes
 def getChanges ((tree: [](i64, Arithmetic.node))) : []change =
