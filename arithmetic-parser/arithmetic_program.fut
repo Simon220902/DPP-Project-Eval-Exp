@@ -212,7 +212,7 @@ def makeAST2 (tree: [](i64, Arithmetic2.node)) : [](i64, Arithmetic2.node) =
   let keep_going = continue changes
   let (_, tree, _) =
     loop (changes, tree, keep_going) while keep_going do
-      let tree' = applyChanges tree changes
+      let tree' = applyChanges2 tree changes
       let changes' = getChanges tree'
       let keep_going' = continue changes'
       in (changes', tree', keep_going')
