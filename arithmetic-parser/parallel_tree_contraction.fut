@@ -233,6 +233,11 @@ def unziprec2 [n] (arr: [n]{parent: i64, side: side, value: f64, a: f64, b: f64,
   map (\r -> (r.parent, r.side, r.value, (r.a, r.b, r.c, r.d), (r.update_idx, r.label_update_val))) arr
   |> unzip5
 
+let is_operator (node : node2) =
+  match node
+  case #num _ -> false
+  case _ -> true
+
 def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) : f64 =
   -- Trace for animation
   let a_trace x = if animate_traces then trace x else x
@@ -284,15 +289,17 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
                         case 1 ->
                           if arg arg_arr p == 1
                           then -- Compress
-                            let (a', b', c', d') =
-                              partially_apply' (a, b, c, d) nodes[p] (side_to_sib s) label_arr[2 * p + side_to_i64 (side_to_sib s)]
-                              |> compose linfun_arr[p]     
-                            in v_rec with a = a'
-                                    with b = b'
-                                    with c = c'
-                                    with d = d'
-                                    with parent = parents_arr[p]
-                                    with side = side_arr[p]
+                            if is_operator nodes[p] then
+                              let (a', b', c', d') =
+                                partially_apply' (a, b, c, d) nodes[p] (side_to_sib s) label_arr[2 * p + side_to_i64 (side_to_sib s)]
+                                |> compose linfun_arr[p]     
+                              in v_rec with a = a'
+                                      with b = b'
+                                      with c = c'
+                                      with d = d'
+                                      with parent = parents_arr[p]
+                                      with side = side_arr[p]
+                            else assert false v_rec
                           else v_rec
                         case _ -> v_rec
                    else v_rec)
@@ -310,10 +317,6 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
       let final_root' =
         let tmp = scatter [-1] (tabulate n (\v -> i64.bool (parents_arr'[v] == -2 && arg arg_arr' v == 0) - 1)) (indices nodes)
         in tmp[0]
-      let is_operator node =
-        match node
-        case #num _ -> false
-        case _ -> true
       let legal_vertex p n i = 
         let legal_parent = if p >= 0 then is_operator (nodes[p]) else true
         let arg = arg_arr'[2 * i + 0] + arg_arr'[2 * i + 1]
