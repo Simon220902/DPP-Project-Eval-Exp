@@ -76,6 +76,10 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
+  let _ = 
+    let illegal_parent p = if is_operator p then -1 else 0
+    let tmp = scatter [true] (map illegal_parent parents') (map (const false) parents')
+    in assert tmp[0] false
   in zip parents' nodes
 
 
@@ -159,6 +163,10 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
+  let _ = 
+    let illegal_parent p = if is_operator p then -1 else 0
+    let tmp = scatter [true] (map illegal_parent parents') (map (const false) parents')
+    in assert tmp[0] false
   in zip parents' nodes
 
 def makeAST2 (tree: [](i64, Arithmetic2.node)) : [](i64, Arithmetic2.node) =
