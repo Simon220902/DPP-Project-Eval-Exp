@@ -84,7 +84,7 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let illegal_parent v p = !(!(is_num p) || is_prod v)
+  let illegal_parent v p = is_num p && !(is_prod v)
   let exists_illegal_parent = reduce (||) false (map2 illegal_parent (indices parents') parents')
     in if exists_illegal_parent then zip parents' nodes else assert false (zip parents' nodes)
 
@@ -177,7 +177,7 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let illegal_parent v p = !(!(is_num p) || is_prod v)
+  let illegal_parent v p = is_num p && !(is_prod v)
   let exists_illegal_parent = reduce (||) false (map2 illegal_parent (indices parents') parents')
     in if exists_illegal_parent then zip parents' nodes else assert false (zip parents' nodes)
 
