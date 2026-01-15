@@ -47,6 +47,10 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
     match tree[node_idx].1
     case #terminal ti _ -> !(ti == 4 || ti == 5 || ti == 6 || ti == 7)
     case #production _ -> false
+  let is_prod (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal _ _ -> false
+    case #production _ -> true
   -- Resolve conflicts: operators win over non-operators when parents match
   let resolve_conflict (a: change) (b: change): change =
     let (a_idx, a_p, _) = a
@@ -80,7 +84,7 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let illegal_parent v p = if !(is_num p) || !(is_num v || is_operator v) then -1 else 0
+  let illegal_parent v p = if !(is_num p) || is_prod v then -1 else 0
   let tmp = scatter [true] (map2 illegal_parent (indices parents') parents') (map (const false) parents')
     in if tmp[0] then zip parents' nodes else assert false (zip parents' nodes)
 
@@ -137,6 +141,10 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
     match tree[node_idx].1
     case #terminal ti _ -> !(ti == 4 || ti == 5 || ti == 6 || ti == 7)
     case #production _ -> false
+  let is_prod (node_idx: i64): bool =
+    match tree[node_idx].1
+    case #terminal _ _ -> false
+    case #production _ -> true
   -- Resolve conflicts: operators win over non-operators when parents match
   let resolve_conflict (a: change) (b: change): change =
     let (a_idx, a_p, _) = a
@@ -169,7 +177,7 @@ def applyChanges2 [n] [m] (tree: [n](i64, Arithmetic2.node)) (changes: [m]change
   -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
-  let illegal_parent v p = if !(is_num p) || !(is_num v || is_operator v) then -1 else 0
+  let illegal_parent v p = if !(is_num p) || is_prod v then -1 else 0
   let tmp = scatter [true] (map2 illegal_parent (indices parents') parents') (map (const false) parents')
   in if tmp[0] then zip parents' nodes else assert false zip parents' nodes
 
