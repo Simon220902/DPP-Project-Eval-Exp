@@ -238,6 +238,14 @@ let is_operator (node : node2) =
   case #num _ -> false
   case _ -> true
 
+let legal_vertex (p : i64) (p_n : node2) (n : node2) (arg : u8) : i64 = 
+  let legal_parent = if p >= 0 then is_operator p_n else true
+  let legal_arg = 
+    match n 
+    case #num _ -> arg == 0
+    case _ -> arg >= 0 && arg <= 2
+  in if legal_parent && legal_arg then -1 else 0
+
 def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) : f64 =
   -- Trace for animation
   let a_trace x = if animate_traces then trace x else x
@@ -270,8 +278,12 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
   -- Contraction
   let final_root: i64 = -1
   let (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root) =
-    loop (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root) = (arg_arr', parents', side_arr, val_arr, linfun_arr, label_arr', final_root)
-    while final_root == -1 do
+    let tmp = scatter [true] (map4 legal_vertex parents (map (\p -> nodes[p]) parents) nodes (map (\i -> arg_arr'[2 * i + 0] + arg_arr'[2 * i + 1]) (indices nodes))) (map (const false) parents)
+    in
+    if tmp[0] 
+    then
+      loop (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root) = (arg_arr', parents', side_arr, val_arr, linfun_arr, label_arr', final_root)
+      while final_root == -1 do
       let _ = a_trace (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root)
       let (parents_arr', side_arr', val_arr', linfun_arr', label_update_idxs_vals) =
         map5 (\v p s va (a, b, c, d) ->
@@ -317,19 +329,12 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
       let final_root' =
         let tmp = scatter [-1] (tabulate n (\v -> i64.bool (parents_arr'[v] == -2 && arg arg_arr' v == 0) - 1)) (indices nodes)
         in tmp[0]
-      let legal_vertex p n i = 
-        let legal_parent = if p >= 0 then is_operator (nodes[p]) else true
-        let arg = arg_arr'[2 * i + 0] + arg_arr'[2 * i + 1]
-        let legal_arg = 
-          match n 
-          case #num _ -> arg == 0
-          case _ -> arg >= 0 && arg <= 2
-        in if legal_parent && legal_arg then -1 else 0
-      let tmp = scatter [true] (map3 legal_vertex parents_arr' nodes (indices nodes)) (map (const false) parents_arr')
+      let tmp = scatter [true] (map4 legal_vertex parents_arr' (map (\p -> nodes[p]) parents_arr') nodes (map (\i -> arg_arr'[2 * i + 0] + arg_arr'[2 * i + 1]) (indices nodes))) (map (const false) parents_arr')
       in
       if tmp[0] 
       then (arg_arr', parents_arr', side_arr', val_arr', linfun_arr', label_arr', final_root')
       else assert false (arg_arr', parents_arr', side_arr', val_arr', linfun_arr', label_arr', final_root')
+    else assert false (arg_arr', parents', side_arr, val_arr, linfun_arr, label_arr', final_root)
   -- Animation trace
   let _ = a_trace (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root)
   -- Final result
