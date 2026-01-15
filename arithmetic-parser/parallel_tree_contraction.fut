@@ -261,7 +261,11 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
   let _ = a_trace nodes
   let _ = a_trace (arg_arr, parents, side_arr, val_arr, (replicate n (0, 0, 0, 0)), label_arr, -1i64)
   -- Initialisation step
-  let linfun_arr = replicate n (1f64, 0f64, 0f64, 1f64)
+  let linfun_arr = 
+    let tmp = scatter [true] (map3 (legal_vertex nodes) parents nodes (map (\i -> arg_arr[2 * i + 0] + arg_arr[2 * i + 1]) (indices nodes))) (map (const false) parents)
+    let res = replicate n (1f64, 0f64, 0f64, 1f64) in
+    if tmp[0] then res
+    else assert false res
   let parents' = map (\i -> if arg arg_arr i == 0 && parents[i] != -2 then -1 else parents[i]) (indices tree)
   let (update_idxs, label_update_vals) =
     map4 (\i p s v ->
