@@ -3,6 +3,7 @@ import futhark_data
 import subprocess
 import argparse
 import graphviz
+import sys
 
 def string_to_u8array(s):
   return futhark_data.dumpb(np.array(list(map(np.uint8, map(ord, s)))))
@@ -22,21 +23,26 @@ def make_graphviz(input_string, parsed_data):
       fillcolor = "#dbeafe"
     else:
       label_value = f"'{maybe_terminal}'"
-      fillcolor = "#fde68a"
+      if maybe_terminal == '+' or maybe_terminal == '*' or maybe_terminal == '/' or maybe_terminal == '-':
+        fillcolor = "#a53d37"
+      else:
+        fillcolor = "#fde68a"
 
     dot.node(f'N{idx}', label=f'{idx} : {label_value}', fillcolor=fillcolor)
     dot.edge(f'N{idx}', f'N{p_idx}')
 
   return dot
 
+
 def main():
   parser = argparse.ArgumentParser()
   parser.add_argument("exp", help="Expression to parse and write tree")
   parser.add_argument("--output", help="Output file path")
   args = parser.parse_args()
-
+  if args.exp == '-':
+    args.exp = sys.stdin.read()
   arr = string_to_u8array(args.exp)
-  result = subprocess.run(["./arithmetic_program", "-e", "parse_to_primitive"], input=arr, stdout=subprocess.PIPE, check=True)
+  result = subprocess.run(["./arithmetic_program", "-e", "parse_to_primitive2"], input=arr, stdout=subprocess.PIPE, check=True)
 
   parsed_data = futhark_data.loads(result.stdout.decode('utf-8'))
   

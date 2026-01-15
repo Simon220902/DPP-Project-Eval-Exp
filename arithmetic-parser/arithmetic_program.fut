@@ -550,3 +550,13 @@ entry parse_to_primitive s =
             -- 1 stands for terminal
             case #terminal ti (start, end) -> (p, 1u8, ti, start, end))
   |> unzip5
+
+entry parse_to_primitive2 s =
+  get_ast2 s
+  |> map (\(p, rule) ->
+            match rule
+            -- 0 stands for production
+            case #production pi -> (p, 0u8, pi, -1i64, -1i64)
+            -- 1 stands for terminal
+            case #terminal ti (start, end) -> (p, 1u8, ti, start, end))
+  |> unzip5

@@ -12,6 +12,7 @@ generateExprDataset n = do
   expr <- generate (resize n (arbitrary :: Gen Expr))
   case putValue (pack (renderExpr expr)) of
     Just v -> do
+      writeFile "expr.txt" (renderExpr expr)
       writeFile "expr_dataset.txt" (unpack (valueText v))
       putStrLn $ "Generated Expr expression of size " ++ show n ++ " to expr_dataset.txt"    
     Nothing -> putStrLn $ "Could not put '" ++ renderExpr expr ++ "' as Futhark data"
@@ -21,6 +22,7 @@ generateExpr2Dataset n = do
   expr <- generate (resize n (arbitrary :: Gen Expr2))
   case putValue (pack (renderExpr2 expr)) of
     Just v -> do
+      writeFile "expr2.txt" (renderExpr2 expr)
       writeFile "expr2_dataset.txt" (unpack (valueText v))
       putStrLn $ "Generated Expr2 expression of size " ++ show n ++ " to expr2_dataset.txt"    
     Nothing -> putStrLn $ "Could not put '" ++ renderExpr2 expr ++ "' as Futhark data"
