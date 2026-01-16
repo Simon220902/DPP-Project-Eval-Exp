@@ -126,7 +126,34 @@ def side_to_sib (s: side) : side =
   case #L -> #R
   case #R -> #L
 
-def unziprec [n] (arr: [n]{parent: i64, side: side, value: i32, a: i32, b: i32, update_idx: i64, label_update_val: i32}) =
+def make_arg_arr [n] (side_arr: [n]side) (parents: [n]i64) : [n](u8, u8) =
+  let (parents_L, parents_R) =
+    map2 (\p s ->
+            match s
+            case #L -> (p, -1)
+            case #R -> (-1, p))
+         parents
+         side_arr
+    |> unzip
+  let arg_helper p_arr = scatter (replicate n 0) p_arr (replicate n 1)
+  in zip (arg_helper parents_L) (arg_helper parents_R)
+
+def get_label 'a (label_tup : (a, a)) (s: side): a =
+  match s
+  case #L -> label_tup.0
+  case #R -> label_tup.1
+
+def get_update_tup (index : i64) (s: side) : (i64, i64) = 
+  match s
+  case #L -> (index, -1)
+  case #R -> (-1, index)
+
+def update_tup_arr 'a [n] (arr : *[n](a, a)) (update_idxs: [n](i64, i64)) (new_vals: [n]a) =
+  let (L_arr, R_arr) = unzip arr
+  let (idxs_L, idxs_R) = unzip update_idxs
+  in zip (scatter L_arr idxs_L new_vals) (scatter (copy R_arr) idxs_R new_vals)
+
+def unziprec [n] (arr: [n]{parent: i64, side: side, value: i32, a: i32, b: i32, update_idx: (i64, i64), label_update_val: i32}) =
   map (\r -> (r.parent, r.side, r.value, (r.a, r.b), (r.update_idx, r.label_update_val))) arr
   |> unzip5
 
@@ -138,29 +165,32 @@ def expression_contraction [n] (animate_traces: bool) (tree: [n](i64, node)) : i
   -- Arrays to maintain
   let (parents, nodes) = unzip tree
   let side_arr: [n]side = make_side_arr tree
-  let arg_arr: [n * 2]u8 = scatter (replicate (n * 2) 0) (map2 (\p s -> p * 2 + (side_to_i64 s)) parents side_arr) (replicate n 1)
-  let label_arr: [n * 2]i32 = replicate (n * 2) 0i32
+  -- let arg_arr: [n * 2]u8 = scatter (replicate (n * 2) 0) (map2 (\p s -> p * 2 + (side_to_i64 s)) parents side_arr) (replicate n 1)
+  let arg_arr = make_arg_arr side_arr parents
+  -- let label_arr: [n * 2]i32 = replicate (n * 2) 0i32
+  let label_arr: [n](i32, i32) = replicate n (0i32, 0i32)
   let val_arr: [n]i32 = map (\n -> match n case #num v -> v case _ -> i32.lowest) nodes
   -- Arg function
-  let arg (args: []u8) (v: i64): u8 = args[2 * v] + args[2 * v + 1]
+  let arg (args: [](u8, u8)) (v: i64): u8 = let (l,r) = args[v] in l + r
   -- Trace for animation
   let _ = a_trace nodes
   let _ = a_trace (arg_arr, parents, side_arr, val_arr, (replicate n (0, 0)), label_arr, -1i64)
   -- Initialisation step
   let ab_arr = replicate n (1, 0)
-  let parents' = map (\i -> if arg arg_arr i == 0 && parents[i] != -2 then -1 else parents[i]) (indices tree)
+  -- let parents' = map (\i -> if arg arg_arr i == 0 && parents[i] != -2 then -1 else parents[i]) (indices tree)
+  let parents' = map2 (\(arg_L, arg_R) p -> if arg_L + arg_R == 0 && p != -2 then -1 else p) arg_arr parents
   let (update_idxs, label_update_vals) =
-    map4 (\i p s v ->
-            if arg arg_arr i == 0
-            then (2 * p + side_to_i64 s, v)
-            else (-1, v))
-         (indices tree)
+    map4 (\(arg_L, arg_R) p s v ->
+            if arg_L + arg_R == 0
+            then (get_update_tup p s, v)
+            else ((-1, -1), v))
+         arg_arr
          parents
          side_arr
          val_arr
     |> unzip
-  let label_arr' = scatter label_arr update_idxs label_update_vals
-  let arg_arr' = scatter arg_arr update_idxs (map (const 0u8) update_idxs)
+  let label_arr' = update_tup_arr label_arr update_idxs label_update_vals
+  let arg_arr' = update_tup_arr (copy arg_arr) update_idxs (map (const 0u8) update_idxs)
   -- Contraction
   let final_root: i64 = -1
   let (arg_arr, parents_arr, side_arr, val_arr, ab_arr, label_arr, final_root) =
@@ -168,22 +198,21 @@ def expression_contraction [n] (animate_traces: bool) (tree: [n](i64, node)) : i
     while final_root == -1 do
       let _ = a_trace (arg_arr, parents_arr, side_arr, val_arr, ab_arr, label_arr, final_root)
       let (parents_arr', side_arr', val_arr', ab_arr', label_update_idxs_vals) =
-        map5 (\v p s va (a, b) ->
-                let v_rec = {parent = p, side = s, value = va, a = a, b = b, update_idx = -1i64, label_update_val = i32.lowest}
+        map4 (\(cur_node, p, s, va) (l_L, l_R) (arg_L, arg_R) (a, b) ->
+                let v_rec = {parent = p, side = s, value = va, a = a, b = b, update_idx = (-1i64,-1i64), label_update_val = i32.lowest}
                 in if p >= 0
-                   then match arg arg_arr v
+                   then match arg_L + arg_R
                         case 0 ->
                           -- Rake and Mark
-                          let (label_L, label_R) = (label_arr[2 * v + 0], label_arr[2 * v + 1])
-                          let new_val = eval nodes[v] label_L label_R
+                          let new_val = eval cur_node l_L l_R
                           in v_rec with value = new_val
-                                   with update_idx = 2 * p + side_to_i64 s
+                                   with update_idx = get_update_tup p s
                                    with label_update_val = a * new_val + b
                                    with parent = -1
                         case 1 ->
                           if arg arg_arr p == 1
                           then -- Compress
-                               let (a', b') = simplify (a, b) ab_arr[p] nodes[p] label_arr[2 * p + side_to_i64 (side_to_sib s)]
+                               let (a', b') = simplify (a, b) ab_arr[p] nodes[p] (get_label label_arr[p] (side_to_sib s))
                                in v_rec with a = a'
                                         with b = b'
                                         with parent = parents_arr[p]
@@ -191,16 +220,15 @@ def expression_contraction [n] (animate_traces: bool) (tree: [n](i64, node)) : i
                           else v_rec
                         case _ -> v_rec
                    else v_rec)
-             (iota n)
-             parents_arr
-             side_arr
-             val_arr
+             (zip4 nodes parents_arr side_arr val_arr)
+             label_arr
+             arg_arr
              ab_arr
         |> unziprec
       -- Updating arrays with left right separation
       let (update_idxs, label_update_vals) = unzip label_update_idxs_vals
-      let label_arr' = scatter label_arr update_idxs label_update_vals
-      let arg_arr' = scatter arg_arr update_idxs (replicate n 0)
+      let label_arr' = update_tup_arr label_arr update_idxs label_update_vals
+      let arg_arr' = update_tup_arr arg_arr update_idxs (replicate n 0)
       -- Looking for final result root
       let final_root' =
         let tmp = scatter [-1] (tabulate n (\v -> i64.bool (parents_arr'[v] == -2 && arg arg_arr' v == 0) - 1)) (indices nodes)
@@ -208,11 +236,12 @@ def expression_contraction [n] (animate_traces: bool) (tree: [n](i64, node)) : i
       in (arg_arr', parents_arr', side_arr', val_arr', ab_arr', label_arr', final_root')
   -- Animation trace
   let _ = a_trace (arg_arr, parents_arr, side_arr, val_arr, ab_arr, label_arr, final_root)
+  let (label_arr_L, label_arr_R) = unzip label_arr
   -- Final result
   let x_root =
     (match nodes[final_root]
-     case #plus -> label_arr[2 * final_root] + label_arr[2 * final_root + 1]
-     case #mul -> label_arr[2 * final_root] * label_arr[2 * final_root + 1]
+     case #plus -> label_arr_L[final_root] + label_arr_R[final_root]
+     case #mul -> label_arr_L[final_root] * label_arr_R[final_root]
      case #num v -> v
      case _ -> assert false i32.lowest)
   let (a, b) = ab_arr[final_root]
@@ -229,7 +258,7 @@ entry parse_and_evaluate (s: []u8) = parse_and_evaluate_base s false
 
 entry parse_and_evaluate_animate_trace (s: []u8) = parse_and_evaluate_base s true
 
-def unziprec2 [n] (arr: [n]{parent: i64, side: side, value: f64, a: f64, b: f64, c: f64, d: f64, update_idx: i64, label_update_val: f64}) =
+def unziprec2 [n] (arr: [n]{parent: i64, side: side, value: f64, a: f64, b: f64, c: f64, d: f64, update_idx: (i64, i64), label_update_val: f64}) =
   map (\r -> (r.parent, r.side, r.value, (r.a, r.b, r.c, r.d), (r.update_idx, r.label_update_val))) arr
   |> unzip5
 
@@ -239,11 +268,13 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
   -- Arrays to maintain
   let (parents, nodes) = unzip tree
   let side_arr: [n]side = make_side_arr2 tree
-  let arg_arr: [n * 2]u8 = scatter (replicate (n * 2) 0) (map2 (\p s -> p * 2 + (side_to_i64 s)) parents side_arr) (replicate n 1)
-  let label_arr: [n * 2]f64 = replicate (n * 2) 0f64
+  -- let arg_arr: [n * 2]u8 = scatter (replicate (n * 2) 0) (map2 (\p s -> p * 2 + (side_to_i64 s)) parents side_arr) (replicate n 1)
+  let arg_arr = make_arg_arr side_arr parents
+  -- let label_arr: [n * 2]f64 = replicate (n * 2) 0f64
+  let label_arr: [n](f64, f64) = replicate n (0f64, 0f64)
   let val_arr: [n]f64 = map (\n -> match n case #num v -> v case _ -> f64.lowest) nodes
   -- Arg function
-  let arg (args: []u8) (v: i64): u8 = args[2 * v] + args[2 * v + 1]
+  let arg (args: [](u8, u8)) (v: i64): u8 = let (l,r) = args[v] in l + r
   -- Trace for animation
   let _ = a_trace nodes
   let _ = a_trace (arg_arr, parents, side_arr, val_arr, (replicate n (0, 0, 0, 0)), label_arr, -1i64)
@@ -251,17 +282,17 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
   let linfun_arr = replicate n (1f64, 0f64, 0f64, 1f64)
   let parents' = map (\i -> if arg arg_arr i == 0 && parents[i] != -2 then -1 else parents[i]) (indices tree)
   let (update_idxs, label_update_vals) =
-    map4 (\i p s v ->
-            if arg arg_arr i == 0
-            then (2 * p + side_to_i64 s, v)
-            else (-1, v))
-         (indices tree)
+    map4 (\(arg_L, arg_R) p s v ->
+            if arg_L + arg_R == 0
+            then (get_update_tup p s, v)
+            else ((-1, -1), v))
+         arg_arr
          parents
          side_arr
          val_arr
     |> unzip
-  let label_arr' = scatter label_arr update_idxs label_update_vals
-  let arg_arr' = scatter arg_arr update_idxs (map (const 0u8) update_idxs)
+  let label_arr' = update_tup_arr label_arr update_idxs label_update_vals
+  let arg_arr' = update_tup_arr (copy arg_arr) update_idxs (map (const 0u8) update_idxs)
   -- Contraction
   let final_root: i64 = -1
   let (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root) =
@@ -269,23 +300,22 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
     while final_root == -1 do
       let _ = a_trace (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root)
       let (parents_arr', side_arr', val_arr', linfun_arr', label_update_idxs_vals) =
-        map5 (\v p s va (a, b, c, d) ->
-                let v_rec = {parent = p, side = s, value = va, a = a, b = b, c = c, d = d, update_idx = -1i64, label_update_val = f64.lowest}
+        map4 (\(cur_node, p, s, va) (l_L, l_R) (arg_L, arg_R) (a, b, c, d) ->
+                let v_rec = {parent = p, side = s, value = va, a = a, b = b, c = c, d = d, update_idx = (-1i64, -1i64), label_update_val = f64.lowest}
                 in if p >= 0
-                   then match arg arg_arr v
+                   then match arg_L + arg_R
                         case 0 ->
                           -- Rake and Mark
-                          let (label_L, label_R) = (label_arr[2 * v + 0], label_arr[2 * v + 1])
-                          let new_val = eval2 nodes[v] label_L label_R
+                          let new_val = eval2 cur_node l_L l_R
                           in v_rec with value = new_val
-                                   with update_idx = 2 * p + side_to_i64 s
+                                   with update_idx = get_update_tup p s
                                    with label_update_val = (a * new_val + b) / (c * new_val + d)
                                    with parent = -1
                         case 1 ->
                           if arg arg_arr p == 1
                           then -- Compress
                             let (a', b', c', d') =
-                              partially_apply' (a, b, c, d) nodes[p] (side_to_sib s) label_arr[2 * p + side_to_i64 (side_to_sib s)]
+                              partially_apply' (a, b, c, d) nodes[p] (side_to_sib s) (get_label label_arr[p] (side_to_sib s))
                               |> compose linfun_arr[p]     
                             in v_rec with a = a'
                                     with b = b'
@@ -296,16 +326,15 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
                           else v_rec
                         case _ -> v_rec
                    else v_rec)
-             (iota n)
-             parents_arr
-             side_arr
-             val_arr
+             (zip4 nodes parents_arr side_arr val_arr)
+             label_arr
+             arg_arr
              linfun_arr
         |> unziprec2
       -- Updating arrays with left right separation
       let (update_idxs, label_update_vals) = unzip label_update_idxs_vals
-      let label_arr' = scatter label_arr update_idxs label_update_vals
-      let arg_arr' = scatter arg_arr update_idxs (replicate n 0)
+      let label_arr' = update_tup_arr label_arr update_idxs label_update_vals
+      let arg_arr' = update_tup_arr arg_arr update_idxs (replicate n 0)
       -- Looking for final result root
       let final_root' =
         let tmp = scatter [-1] (tabulate n (\v -> i64.bool (parents_arr'[v] == -2 && arg arg_arr' v == 0) - 1)) (indices nodes)
@@ -314,12 +343,13 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
   -- Animation trace
   let _ = a_trace (arg_arr, parents_arr, side_arr, val_arr, linfun_arr, label_arr, final_root)
   -- Final result
+  let (label_arr_L, label_arr_R) = unzip label_arr
   let x_root =
     (match nodes[final_root]
-     case #plus -> label_arr[2 * final_root] + label_arr[2 * final_root + 1]
-     case #mul -> label_arr[2 * final_root] * label_arr[2 * final_root + 1]
-     case #sub -> label_arr[2 * final_root] - label_arr[2 * final_root + 1]
-     case #div -> label_arr[2 * final_root] / label_arr[2 * final_root + 1]
+     case #plus -> label_arr_L[final_root] + label_arr_R[final_root]
+     case #mul -> label_arr_L[final_root] * label_arr_R[final_root]
+     case #sub -> label_arr_L[final_root] - label_arr_R[final_root]
+     case #div -> label_arr_L[final_root] / label_arr_R[final_root]
      case #num v -> v
      case _ -> assert false f64.lowest)
   let (a, b, c, d) = linfun_arr[final_root]
