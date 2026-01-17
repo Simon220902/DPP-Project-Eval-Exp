@@ -15,9 +15,9 @@ module Arithmetic2 = {
 --            (v, p(v), p(p(v)))
 type change = (i64, i64, i64)
 
-type terminal_encoding = {num: u8, var: u8, open_par: u8, close_par: u8, mul: u8, plus: u8, sub: u8, div: u8, ignore: u8}
-def terminal_encoding_1 = {num = 0u8, var = 1u8, open_par = 2u8, close_par = 3u8, mul = 4u8, plus = 5u8, sub = 6u8, div = 7u8, ignore = 7u8}
-def terminal_encoding_2 = {num = 0u8, open_par = 1u8, close_par = 2u8, mul = 3u8, plus = 4u8, sub = 5u8, div = 6u8, ignore = 7u8, var = 8u8}
+type terminal_encoding = {num: u8, open_par: u8, close_par: u8, mul: u8, plus: u8, sub: u8, div: u8, ignore: u8}
+def terminal_encoding_1 = {num = 0u8, open_par = 1u8, close_par = 2u8, mul = 3u8, plus = 4u8, ignore = 5u8, sub = 6u8, div = 7u8}
+def terminal_encoding_2 = {num = 0u8, open_par = 1u8, close_par = 2u8, mul = 3u8, plus = 4u8, sub = 5u8, div = 6u8, ignore = 7u8}
 
 -- Given a node id, figure out if we could exchange parent pointers
 def makeChange ((tree: [](i64, Arithmetic.node))) (v_idx: i64) : opt change =
