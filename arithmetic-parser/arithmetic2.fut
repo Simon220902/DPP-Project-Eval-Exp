@@ -509,29 +509,29 @@ def left (s : bracket) : bracket =
 def right (s : bracket) : bracket =
   bracket_module.set_bit (bracket_module.num_bits - 1) s 0
 
-def number_of_productions: i64 = 19 
+def number_of_productions: i64 = 20 
 def q: i64 = 1
 def k: i64 = 1
 def empty_terminal: terminal = 8
 def start_terminal: terminal = 9
 def end_terminal: terminal = 10
 def production_to_terminal: [number_of_productions](opt terminal) =
-  [#none, #none, #none, #none, #none, #none, #none, #none, #none, #none, #some 0, #some 7, #some 1, #some 2, #some 3, #some 4, #some 5, #some 6, #none] :> [number_of_productions](opt terminal)
+  [#none, #none, #none, #none, #none, #none, #none, #none, #none, #none, #none, #some 0, #some 7, #some 1, #some 2, #some 3, #some 4, #some 5, #some 6, #none] :> [number_of_productions](opt terminal)
 def production_to_arity: [number_of_productions]i64 =
-  [2, 3, 3, 0, 2, 3, 3, 0, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1] :> [number_of_productions]i64
+  [2, 3, 3, 0, 2, 3, 3, 0, 3, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1] :> [number_of_productions]i64
 def hash_table_size: i64 = 52
 def max_iters: i64 = 3
-def productions_size: i64 = 66
+def productions_size: i64 = 72
 def stacks_size: i64 = 78
 
 def hash_table: [hash_table_size](bool, [q+k]terminal, ((i64, i64), (i64, i64))) =
-  [(true, [6, 1], ((65, 68), (56, 58))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [9, 1], ((73, 78), (62, 66))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [0, 10], ((17, 20), (13, 15))), (false, [0, 2], ((0, 3), (0, 3))), (true, [3, 1], ((49, 52), (40, 42))), (true, [0, 4], ((6, 10), (5, 8))), (false, [0, 2], ((0, 3), (0, 3))), (true, [1, 0], ((20, 23), (15, 19))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [9, 0], ((70, 73), (58, 62))), (true, [4, 0], ((52, 54), (42, 45))), (false, [0, 2], ((0, 3), (0, 3))), (true, [5, 1], ((60, 64), (51, 54))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [2, 4], ((34, 38), (28, 31))), (false, [0, 2], ((0, 3), (0, 3))), (true, [2, 2], ((28, 31), (23, 26))), (true, [3, 0], ((48, 49), (38, 40))), (true, [0, 5], ((10, 14), (8, 11))), (true, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [6, 0], ((64, 65), (54, 56))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [8, 9], ((68, 70), (58, 58))), (true, [4, 1], ((54, 58), (45, 48))), (true, [5, 0], ((58, 60), (48, 51))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [2, 5], ((38, 42), (31, 34))), (true, [2, 6], ((42, 45), (34, 36))), (true, [2, 3], ((31, 34), (26, 28))), (true, [10, 8], ((78, 78), (66, 66))), (true, [0, 6], ((14, 17), (11, 13))), (true, [2, 10], ((45, 48), (36, 38))), (true, [0, 3], ((3, 6), (3, 5))), (true, [1, 1], ((23, 28), (19, 23)))] :> [hash_table_size](bool, [q+k]terminal, ((i64, i64), (i64, i64)))
+  [(true, [6, 1], ((65, 68), (61, 63))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [9, 1], ((73, 78), (68, 72))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [0, 10], ((17, 20), (13, 15))), (false, [0, 2], ((0, 3), (0, 3))), (true, [3, 1], ((49, 52), (42, 44))), (true, [0, 4], ((6, 10), (5, 8))), (false, [0, 2], ((0, 3), (0, 3))), (true, [1, 0], ((20, 23), (15, 20))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [9, 0], ((70, 73), (63, 68))), (true, [4, 0], ((52, 54), (44, 48))), (false, [0, 2], ((0, 3), (0, 3))), (true, [5, 1], ((60, 64), (55, 58))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [2, 4], ((34, 38), (29, 32))), (false, [0, 2], ((0, 3), (0, 3))), (true, [2, 2], ((28, 31), (24, 27))), (true, [3, 0], ((48, 49), (39, 42))), (true, [0, 5], ((10, 14), (8, 11))), (true, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [6, 0], ((64, 65), (58, 61))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [8, 9], ((68, 70), (63, 63))), (true, [4, 1], ((54, 58), (48, 51))), (true, [5, 0], ((58, 60), (51, 55))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (false, [0, 2], ((0, 3), (0, 3))), (true, [2, 5], ((38, 42), (32, 35))), (true, [2, 6], ((42, 45), (35, 37))), (true, [2, 3], ((31, 34), (27, 29))), (true, [10, 8], ((78, 78), (72, 72))), (true, [0, 6], ((14, 17), (11, 13))), (true, [2, 10], ((45, 48), (37, 39))), (true, [0, 3], ((3, 6), (3, 5))), (true, [1, 1], ((23, 28), (20, 24)))] :> [hash_table_size](bool, [q+k]terminal, ((i64, i64), (i64, i64)))
 
 def stacks: [stacks_size]bracket =
   [right 22, right 20, right 14, right 22, left 22, left 23, right 22, right 20, left 20, left 21, right 22, right 20, left 20, left 21, right 22, left 22, left 23, right 22, right 20, right 10, right 19, left 20, left 22, right 19, left 20, left 22, left 14, left 19, right 22, right 20, right 14, right 22, left 22, left 23, right 22, right 20, left 20, left 21, right 22, right 20, left 20, left 21, right 22, left 22, left 23, right 22, right 20, right 10, right 23, right 23, left 14, left 19, right 21, left 22, right 21, left 22, left 14, left 19, right 21, left 22, right 21, left 22, left 14, left 19, right 23, right 23, left 14, left 19, left 10, left 19, right 19, left 20, left 22, right 19, left 20, left 22, left 14, left 19] :> [stacks_size]bracket
 
 def productions: [productions_size]production =
-  [7, 3, 13, 5, 14, 7, 1, 15, 7, 2, 16, 6, 17, 7, 3, 0, 4, 9, 10, 0, 4, 8, 12, 7, 3, 13, 5, 14, 7, 1, 15, 7, 2, 16, 6, 17, 7, 3, 9, 10, 8, 12, 4, 9, 10, 4, 8, 12, 4, 9, 10, 4, 8, 12, 9, 10, 8, 12, 0, 4, 9, 10, 0, 4, 8, 12] :> [productions_size]production
+  [7, 3, 14, 5, 15, 7, 1, 16, 7, 2, 17, 6, 18, 7, 3, 0, 4, 9, 10, 11, 0, 4, 8, 13, 7, 3, 14, 5, 15, 7, 1, 16, 7, 2, 17, 6, 18, 7, 3, 9, 10, 11, 8, 13, 4, 9, 10, 11, 4, 8, 13, 4, 9, 10, 11, 4, 8, 13, 9, 10, 11, 8, 13, 0, 4, 9, 10, 11, 0, 4, 8, 13] :> [productions_size]production
 }
 -- Start of test.fut
 --

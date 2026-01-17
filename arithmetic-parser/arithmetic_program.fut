@@ -39,45 +39,15 @@ def getChanges ((tree: [](i64, Arithmetic.node))) : []change =
   map (makeChange tree) (indices tree)
   |> map (from_opt (-1, -1, -1))
 
--- Given a set of changes, apply them to the tree, resolving any conflicts
--- (parent_indices, nodes)
-def applyChanges [n] [m] ((mul, plus, sub, div): (u8, u8, u8, u8)) (tree: [n](i64, Arithmetic.node)) (changes: [m]change) : [n](i64, Arithmetic.node) =
-  -- Helper to check if a node is an operator
-  let is_operator (node_idx: i64): bool =
-    match tree[node_idx].1
-    case #terminal ti _ -> ti == mul || ti == plus || ti == sub || ti == div
-    case #production _ -> false
-  -- Resolve conflicts: operators win over non-operators when parents match
-  let resolve_conflict (a: change) (b: change): change =
-    let (a_idx, a_p, _) = a
-    let (b_idx, b_p, _) = b
-    in if a_idx == -1
-       then b
-       else if b_idx == -1
-       then a
-       else if a_p == b_p
-       then -- Parents match: operator wins
-            if is_operator a_idx then a else b
-       else a
-  -- Parents differ: keep first
-
-  -- Find the changes that should be applied. We use (-1, -1, -1) as neutral/nil element
-  let ne = (-1, -1, -1)
-  let (_, pis, _) = unzip3 changes
-  let dest = replicate n ne
-  let changes' = reduce_by_index dest resolve_conflict ne pis changes
-  -- if pi == ppi then pi is a root. In this case, both i and pi should have i as parent
-  let (is, vs) =
-    map (\(i, pi, ppi) ->
-           if pi == ppi
-           then [(pi, i), (i, i)]
-           else if i == -1
-           then [(i, i), (i, i)]
-           else [(pi, i), (i, ppi)])
-        changes'
+-- Given a set of changes, apply them to the tree
+def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) : [n](i64, Arithmetic.node) =
+  let (is, vs) = changes
+    |> map (\(i, pi, ppi) ->
+           if pi == ppi    then [(pi, i), (i, i)]
+           else if i == -1 then [(i, i), (i, i)]
+           else                 [(pi, i), (i, ppi)])
     |> flatten
     |> unzip
-  -- Scatter into the tree
   let (parents, nodes) = unzip tree
   let parents' = scatter (copy parents) is vs
   in zip parents' nodes
@@ -98,7 +68,7 @@ def makeAST_base (term_en: terminal_encoding) (tree: [](i64, Arithmetic.node)) :
   let keep_going = continue changes
   let (_, tree, _) =
     loop (changes, tree, keep_going) while keep_going do
-      let tree' = applyChanges (term_en.mul, term_en.plus, term_en.sub, term_en.div) tree changes
+      let tree' = applyChanges tree changes
       let changes' = getChanges tree'
       let keep_going' = continue changes'
       in (changes', tree', keep_going')
@@ -434,7 +404,7 @@ entry get_ast2 s =
   case #none -> assert false []
 
 entry parse_to_primitive s =
-  get_ast s
+  get_ast2 s
   |> map (\(p, rule) ->
             match rule
             -- 0 stands for production

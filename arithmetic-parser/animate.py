@@ -4,7 +4,7 @@ import ast
 def parse_trace_tuple(trace_str):
     """Parse a single trace tuple."""
     try:
-        trace_str = trace_str.replace('#L', '"L"').replace('#R', '"R"').replace('-f32.inf', "-123.0")
+        trace_str = trace_str.replace('#L', '"L"').replace('#R', '"R"').replace('-f64.inf', "-123.0")
         parsed = ast.literal_eval(trace_str)
         
         if len(parsed) != 7:
