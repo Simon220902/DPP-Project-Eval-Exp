@@ -80,20 +80,21 @@ class TreeContractionAnimation(Scene):
                 # Disconnected node
                 return VGroup(
                     Text("", font_size=14),
-                    Text(str(state['val_arr'][idx]), font_size=14),
+                    Text(f'{state['val_arr'][idx]:.2f}', font_size=12),
                     Text("", font_size=14),
                     Text("", font_size=14)
                 )
             else:
                 op = Text(node_types[idx], font_size=14)
-                ll = Text(str(state['label_arr'][2*idx]), font_size=14) if state['arg_arr'][2*idx] == 0 else Text("", font_size=14)
-                lr = Text(str(state['label_arr'][2*idx+1]), font_size=14) if state['arg_arr'][2*idx+1] == 0 else Text("", font_size=14)
-                ab = Text(str(state['abcd_arr'][idx]), font_size=14)
+                ll = Text(f'{state['label_arr'][2*idx]:.2f}', font_size=12) if state['arg_arr'][2*idx] == 0 else Text("", font_size=12)
+                lr = Text(f'{state['label_arr'][2*idx+1]:.2f}', font_size=12) if state['arg_arr'][2*idx+1] == 0 else Text("", font_size=12)
+                (a, b, c, d) = state['abcd_arr'][idx]
+                ab = Text(f'({a:.1f}, {b:.1f}, {c:.1f}, {d:.1f})', font_size=10)
                 return VGroup(ll, op, lr, ab)
         
         def update_label(node, parent_index, labels, new_labels):
             labels[0].become(new_labels[0])
-            labels[0].move_to(node.get_center() + LEFT*0.4)
+            labels[0].move_to(node.get_center() + LEFT*0.45)
             labels[0].set_opacity(1.0 if parent_index != -1 else 0.2)
             
             labels[1].become(new_labels[1])
@@ -101,11 +102,11 @@ class TreeContractionAnimation(Scene):
             labels[1].set_opacity(1.0 if parent_index != -1 else node.get_stroke_opacity())
             
             labels[2].become(new_labels[2])
-            labels[2].move_to(node.get_center() + RIGHT*0.4)
+            labels[2].move_to(node.get_center() + RIGHT*0.45)
             labels[2].set_opacity(1.0 if parent_index != -1 else 0.2)
             
             labels[3].become(new_labels[3])
-            labels[3].move_to(node.get_center() + UP*0.4)
+            labels[3].move_to(node.get_center() + UP*0.3)
             labels[3].set_opacity(1.0 if parent_index != -1 else 0.0)
 
         def position_nodes(state_idx, nodes_group_current, labels_group_current):
@@ -155,7 +156,7 @@ class TreeContractionAnimation(Scene):
                 else:
                     # Position below the parent node (parent is guaranteed to be positioned)
                     side = states[state_idx]['side_arr'][i]
-                    offset = 1 * DOWN + 1.35 * (LEFT if side == "L" else RIGHT)
+                    offset = 1 * DOWN + 0.9 * (LEFT if side == "L" else RIGHT)
                     node.move_to(nodes_group[parent_index].get_center() + offset)
                 
                 # Update label text and position
@@ -192,7 +193,7 @@ class TreeContractionAnimation(Scene):
                         cur_labels = labels_group[start]
                         new_labels = get_labels(states[state_idx], start)
                         update_label(nodes_group_current[start], end, cur_labels, new_labels)
-                        
+
                         cur_labels = labels_group[old_parent]
                         new_labels = get_labels(states[state_idx], old_parent)
                         update_label(nodes_group_current[old_parent], 0, cur_labels, new_labels) # Hack: parent_index not used for end node
