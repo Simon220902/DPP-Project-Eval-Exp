@@ -2,45 +2,42 @@ import "lib/github.com/diku-dk/containers/opt"
 import "arithmetic"
 import "arithmetic_program"
 
-type node = ast_node
+-- Implementation of parallel tree contraction for expression evaluation.
+-- Provides four entry points:
+-- * parse_and_evaluate, parse_and_evaluate_animate_trace
+-- * parse_and_evaluate2, parse_and_evaluate_animate_trace2
+--
+-- The *2 versions use f64 and support +,-,*,/
+-- The other versions use i32 and only support +,*
+--
+-- The animate versions are used by ./generage_trace.sh to generate
+-- trace files used by animate.py for animating the tree contraction iterations.
 
 -- Root is #L by default
-
 type side = #L | #R
 
-def make_tree_root_minus_two [n] (tree: [n](i64, node)) : [n](i64, node) =
-  map2 (\(p, n) i -> if p == i then (-2, n) else (p, n)) tree (indices tree)
+-- Node type for expressions with i32 and +,*
+type node = ast_node
 
+-- Simplify the linear function for multiplication and addition
 def simplify ((va, vb): (i32, i32)) ((pa, pb): (i32, i32)) (n: node) (s: i32) : (i32, i32) =
   match n
   case #plus -> (pa * va, pa * (s + vb) + pb)
   case #mul -> (pa * va * s, (pa * s * vb) + pb)
   case _ -> assert false (1, 0)
 
+-- Node type for expressions with f64 and +,-,*,/
 type node2 = ast_node2
 type~ linear_fun = (f64, f64, f64, f64)
 
+-- Compose two linear functions
 def compose ((pa, pb, pc, pd): linear_fun) ((va, vb, vc, vd): linear_fun) : linear_fun =
   (pa * va + pb * vc,
    pa * vb + pb * vd,
    pc * va + pd * vc,
    pc * vb + pd * vd)
 
-def partially_apply ((a, b, c, d): linear_fun) (op: node2) (l_or_r: side) (s: f64) : linear_fun =
-  -- l_or_r is the sidedness of the s label
-  match op
-  case #plus -> (a, b + a * s, c, d + c * s)
-  case #mul -> (a * s, b, c * s, d)
-  case #sub ->
-    (match l_or_r
-     case #L -> (-a, b + a * s, -c, d + c * s)
-     case #R -> (a, b - a * s, c, d - c * s))
-  case #div ->
-    (match l_or_r
-     case #L -> (b, a * s, d, c * s)
-     case #R -> (a / s, b, c / s, d))
-  case _ -> assert false (0f64, 0f64, 0f64, 0f64)
-
+-- Partially apply the linear function with this node
 def partially_apply' ((a, b, c, d): linear_fun) (op: node2) (l_or_r: side) (s: f64) : linear_fun =
   -- l_or_r is the sidedness of the s label
   match op
@@ -64,18 +61,20 @@ def partially_apply' ((a, b, c, d): linear_fun) (op: node2) (l_or_r: side) (s: f
 -- partially_apply (10.0, 0, 0, 1) #sub #L 1.0 => (-10.0, 10.0, -0.0, 1.0)
 -- -- |> compose (1.0, 0, 0, 1.) => (-10, 10, -0.0, 1.0)
 
+-- Evaluate a node
+def eval (n: node) (l: i32) (r: i32) : i32 =
+  match n
+  case #plus -> l + r
+  case #mul -> l * r
+  case _ -> assert false 0
+
+-- Evaluate a node2
 def eval2 (n: node2) (l: f64) (r: f64) : f64 =
   match n
   case #plus -> l + r
   case #mul -> l * r
   case #sub -> l - r
   case #div -> l / r
-  case _ -> assert false 0
-
-def eval (n: node) (l: i32) (r: i32) : i32 =
-  match n
-  case #plus -> l + r
-  case #mul -> l * r
   case _ -> assert false 0
 
 -- Preconditions:
@@ -161,7 +160,7 @@ def expression_contraction [n] (animate_traces: bool) (tree: [n](i64, node)) : i
     |> unzip
   let label_arr' = scatter label_arr update_idxs label_update_vals
   let arg_arr' = scatter arg_arr update_idxs (map (const 0u8) update_idxs)
-  -- Contraction
+  -- Parallel tree contraction
   let final_root: i64 = -1
   let (arg_arr, parents_arr, side_arr, val_arr, ab_arr, label_arr, final_root) =
     loop (arg_arr, parents_arr, side_arr, val_arr, ab_arr, label_arr, final_root) = (arg_arr', parents', side_arr, val_arr, ab_arr, label_arr', final_root)
@@ -218,7 +217,11 @@ def expression_contraction [n] (animate_traces: bool) (tree: [n](i64, node)) : i
   let (a, b) = ab_arr[final_root]
   in a * x_root + b
 
-entry parse_and_evaluate_base (s: []u8) (animate_traces: bool) =
+-- Find the root, and make its parent -2 to uniquely identify it
+def make_tree_root_minus_two [n] (tree: [n](i64, node)) : [n](i64, node) =
+  map2 (\(p, n) i -> if p == i then (-2, n) else (p, n)) tree (indices tree)
+
+def parse_and_evaluate_base (s: []u8) (animate_traces: bool) =
   get_ast s
   |> makeActualAST s
   |> map (\(p, n_opt) -> (p, from_opt (#num 0) n_opt))
@@ -226,7 +229,6 @@ entry parse_and_evaluate_base (s: []u8) (animate_traces: bool) =
   |> expression_contraction animate_traces
 
 entry parse_and_evaluate (s: []u8) = parse_and_evaluate_base s false
-
 entry parse_and_evaluate_animate_trace (s: []u8) = parse_and_evaluate_base s true
 
 def unziprec2 [n] (arr: [n]{parent: i64, side: side, value: f64, a: f64, b: f64, c: f64, d: f64, update_idx: i64, label_update_val: f64}) =
@@ -325,10 +327,11 @@ def expression_contraction2 [n] (animate_traces: bool) (tree: [n](i64, node2)) :
   let (a, b, c, d) = linfun_arr[final_root]
   in (a * x_root + b) / (c * x_root + d)
 
+-- Find the root, and make its parent -2 to uniquely identify it
 def make_tree_root_minus_two2 [n] (tree: [n](i64, node2)) : [n](i64, node2) =
   map2 (\(p, n) i -> if p == i then (-2, n) else (p, n)) tree (indices tree)
 
-entry parse_and_evaluate_base2 (s: []u8) (animate_traces: bool) =
+def parse_and_evaluate_base2 (s: []u8) (animate_traces: bool) =
   get_ast2 s
   |> makeActualAST2 s
   |> map (\(p, n_opt) -> (p, from_opt (#num f64.lowest) n_opt))
@@ -336,5 +339,4 @@ entry parse_and_evaluate_base2 (s: []u8) (animate_traces: bool) =
   |> expression_contraction2 animate_traces
 
 entry parse_and_evaluate2 (s: []u8) = parse_and_evaluate_base2 s false
-
 entry parse_and_evaluate_animate_trace2 (s: []u8) = parse_and_evaluate_base2 s true
