@@ -1,5 +1,9 @@
 import "lib/github.com/diku-dk/containers/opt"
 
+-- We have two grammars and corresponding parsers in parallel
+-- Arithmetic uses i32s and only supports addition and multiplication.
+-- Arithmetic2 uses f64s and also supports subtraction and division.
+
 module Arithmetic = {
   import "arithmetic"
   def parse = parse
@@ -34,7 +38,7 @@ def continue [n] (changes: [n]change) : bool =
   let tmp = scatter [false] (map (\c -> if c == (-1, -1, -1) then -1 else 0) changes) (replicate n true)
   in tmp[0]
 
--- Given a set of changes, apply them to the tree
+-- Given a set of changes, scatter them to the tree
 def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) : [n](i64, Arithmetic.node) =
   let (is, vs) = changes
     |> map (\(i, pi, ppi) ->
@@ -44,11 +48,12 @@ def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) 
     |> flatten
     |> unzip
   let (parents, nodes) = unzip tree
+  -- The scatter is technically better asymptoticly, but seems to be slower than a reduce_comm in testing
   let parents' = scatter (copy parents) is vs
   in zip parents' nodes
 
 def makeAST_base (term_en: terminal_encoding) (tree: [](i64, Arithmetic.node)) : [](i64, Arithmetic.node) =
-  -- Map parenthesis to productions
+  -- Map parenthesss to productions
   let tree =
     map (\(pi, n) ->
            match n
@@ -82,7 +87,7 @@ def makeAST_base (term_en: terminal_encoding) (tree: [](i64, Arithmetic.node)) :
 def makeAST = makeAST_base terminal_encoding_1
 def makeAST2 = makeAST_base terminal_encoding_2
 
--- Making "actual" AST instead of the CST with all production nodes removeds
+-- Transforming the simplified CST to an "actual" AST with all numbers parsed.
 -- Beginning of flattening helpers (from the handed out util.fut from Weekly Assignment 2)
 def mkFlagArray 't [m]
                 (aoa_shp: [m]i64)
@@ -143,28 +148,14 @@ def sgmScan 't [n]
 
 -- Beginning of flattening helpers
 
--- #var (i64, i64) is due to Futhark not letting me put #var []u8, this is probably what we would want in the end, but this must suffice for now! (or we should have some vtable thing?)
-type ast_node = #plus | #sub | #mul | #div | #num i32 | #var (i64, i64)
+type ast_node = #plus | #mul | #num i32
 
 type ast_node2 = #plus | #sub | #mul | #div | #num f64
 
 -- from slides "L6-advanced-techniques.pdf"
 
--- | #var (i64, i64) -- I think exclude var for now?
 def is_digit (c: u8) = c >= '0' && c <= '9'
 def dtoi (c: u8) : i32 = i32.u8 c - '0'
-
-def atoi [n] (s: [n]u8) : i32 =
-  let (sign, s) =
-    if n > 0 && s[0] == '-'
-    then (-1, drop 1 s)
-    else (1, s)
-  in sign
-     * (loop (acc, i) = (0, 0)
-        while i < length s do
-          if is_digit s[i]
-          then (acc * 10 + dtoi s[i], i + 1)
-          else (acc, n)).0
 
 def exscan f ne xs =
   map2 (\i x -> if i == 0 then ne else x)
@@ -173,9 +164,9 @@ def exscan f ne xs =
 
 -- end of stuff from slides
 
--- assumes: tree has no element (_, #production _)
+-- assumes: tree has production nodes
 def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_node) =
-  let (num, plus, sub, mul, div) = let e = terminal_encoding_1 in (e.num, e.plus, e.sub, e.mul, e.div)
+  let (num, plus, mul) = let e = terminal_encoding_1 in (e.num, e.plus,e.mul)
   let (parents, concrete_nodes) = unzip tree
   let ready_nodes =
     map (\n ->
@@ -184,12 +175,8 @@ def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_n
            case #terminal t _ ->
              if t == plus
              then #some (#plus)
-             else if t == sub
-             then #some (#sub)
              else if t == mul
              then #some (#mul)
-             else if t == div
-             then #some (#div)
              else #none)
         concrete_nodes
   let (num_nodes_original_indices, num_nodes_info) =
@@ -335,25 +322,28 @@ def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast
   -- End of nested parallelism
 
   -- Beginning of flattened version
-  -- Helper values
+  -- Helper arrays
   let n = reduce (+) 0 length_of_strings
   let m = length length_of_strings
   let (B1, iF) = mkFlagArray length_of_strings 0 (indices start_indices)
   let F = (mkFlagArray length_of_strings false (map (const true) start_indices)).1 :> [n]bool
   let II1 = sgmScan (+) 0 F (iF :> [n]i64)
   let II2 = map2 (\i sgm -> i - B1[sgm]) (iota n) II1
-  -- Flattening rules from "L3and4-irreg-flattening.pdf"
   let iotas = II2
+
+  -- Flattening rules from "L3and4-irreg-flattening.pdf"
   -- map iota (slide 54)
   let strings = map2 (\sgmind i -> start_indices[sgmind] + i) II1 iotas
+
   -- scalar variant to outer map (slide 81)
   let new_nodes =
     let digits =
-      -- clean map in map
+      -- Clean map in map: The last 0 is if it is '.' -- if c == '.' then 0 else f64.highest)
       strings
       |> map (\i -> let c = s[i] in if is_digit c then dtoi c else if c == '-' then (-1) else 0)
-    -- The last 0 is if it is '.' -- if c == '.' then 0 else i32.highest)
+
     let digits_start_indices = exscan (+) 0 length_of_strings
+
     -- We can make the following "cheats" to make it easier to flatten.
     -- - map each with either its corresponding index in the list or i64.highest
     -- - reduce_by_index i64.min i64.highest
@@ -361,6 +351,7 @@ def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast
     let dot_indices =
       let is = map2 (\stridx i -> if s[stridx] == '.' then i else i64.highest) strings iotas
       in map2 (\len i -> if i == i64.highest then len else i) (length_of_strings :> [m]i64) (hist i64.min i64.highest m II1 is)
+
     let scaled_digits =
       -- scalar variant to outer map (slide 81)
       map2 (\sgmind i ->
@@ -376,6 +367,7 @@ def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast
               in (f64.i32 sign) * (f64.i32 digit) * 10.0 ** (f64.i64 power))
            II1
            iotas
+
     let nums =
       -- reduce inside map, but "cheating" via. histogram (slide 77) (don't know if it is the most efficient?)
       hist (+) 0 m II1 scaled_digits
@@ -388,7 +380,6 @@ def makeActualAST2 (s: []u8) (tree: [](i64, Arithmetic2.node)) : [](i64, opt ast
 entry get_ast s =
   match Arithmetic.parse s :> opt ([](i64, Arithmetic.node))
   case #some a -> makeAST a
-  -- makeAST2 a
   case #none -> assert false []
 
 entry get_ast2 s =
