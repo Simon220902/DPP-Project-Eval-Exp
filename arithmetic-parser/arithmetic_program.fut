@@ -20,24 +20,19 @@ def terminal_encoding_1 = {num = 0u8, open_par = 1u8, close_par = 2u8, mul = 3u8
 def terminal_encoding_2 = {num = 0u8, open_par = 1u8, close_par = 2u8, mul = 3u8, plus = 4u8, sub = 5u8, div = 6u8, ignore = 7u8}
 
 -- Given a node id, figure out if we could exchange parent pointers
-def makeChange ((tree: [](i64, Arithmetic.node))) (v_idx: i64) : opt change =
+def makeChange ((tree: [](i64, Arithmetic.node))) (v_idx: i64) : change =
   let (p_idx, rule) = tree[v_idx]
   in match rule
-     case #production _ -> #none
+     case #production _ -> (-1, -1, -1)
      case #terminal _ _ ->
        let (pp_idx, p_rule) = tree[p_idx]
        in match p_rule
-          case #production _ -> #some (v_idx, p_idx, pp_idx)
-          case #terminal _ _ -> #none
+          case #production _ -> (v_idx, p_idx, pp_idx)
+          case #terminal _ _ -> (-1, -1, -1)
 
 def continue [n] (changes: [n]change) : bool =
   let tmp = scatter [false] (map (\c -> if c == (-1, -1, -1) then -1 else 0) changes) (replicate n true)
   in tmp[0]
-
--- Get all potential changes
-def getChanges ((tree: [](i64, Arithmetic.node))) : []change =
-  map (makeChange tree) (indices tree)
-  |> map (from_opt (-1, -1, -1))
 
 -- Given a set of changes, apply them to the tree
 def applyChanges [n] [m] (tree: [n](i64, Arithmetic.node)) (changes: [m]change) : [n](i64, Arithmetic.node) =
@@ -64,12 +59,12 @@ def makeAST_base (term_en: terminal_encoding) (tree: [](i64, Arithmetic.node)) :
              else (pi, n))
         tree
   -- Get initial changes
-  let changes = getChanges tree
+  let changes = map (makeChange tree) (indices tree)
   let keep_going = continue changes
   let (_, tree, _) =
     loop (changes, tree, keep_going) while keep_going do
       let tree' = applyChanges tree changes
-      let changes' = getChanges tree'
+      let changes' = map (makeChange tree') (indices tree')
       let keep_going' = continue changes'
       in (changes', tree', keep_going')
   let terminal_indices =
