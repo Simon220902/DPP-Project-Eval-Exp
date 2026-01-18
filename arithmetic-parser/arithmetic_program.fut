@@ -180,13 +180,13 @@ def exscan f ne xs =
 
 -- assumes: tree has no element (_, #production _)
 def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_node) =
-  let (num, plus, sub, mul, div, var) = let e = terminal_encoding_1 in (e.num, e.plus, e.sub, e.mul, e.div, e.var)
+  let (num, plus, sub, mul, div) = let e = terminal_encoding_1 in (e.num, e.plus, e.sub, e.mul, e.div)
   let (parents, concrete_nodes) = unzip tree
   let ready_nodes =
     map (\n ->
            match n
            case #production _ -> #none
-           case #terminal t is ->
+           case #terminal t _ ->
              if t == plus
              then #some (#plus)
              else if t == sub
@@ -195,8 +195,6 @@ def makeActualAST (s: []u8) (tree: [](i64, Arithmetic.node)) : [](i64, opt ast_n
              then #some (#mul)
              else if t == div
              then #some (#div)
-             else if t == var
-             then #some (#var is)
              else #none)
         concrete_nodes
   let (num_nodes_original_indices, num_nodes_info) =
